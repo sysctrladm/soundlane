@@ -14,7 +14,7 @@ done
 app="$out/Soundlane.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$work/AppIcon.iconset"
 lipo -create "$work/Soundlane-arm64" "$work/Soundlane-x86_64" -output "$app/Contents/MacOS/Soundlane"
-lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/Soundlane"
+lipo "$app/Contents/MacOS/Soundlane" -verify_arch arm64 x86_64
 cp Resources/Info.plist "$app/Contents/Info.plist"
 plutil -lint "$app/Contents/Info.plist"
 for size in 16 32 128 256 512; do
