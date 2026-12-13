@@ -30,7 +30,7 @@ struct Track: Codable, Identifiable, Equatable {
         }
     }
     var onCloseBehaviorChange: (() -> Void)?
-    @Published var closeBehavior: CloseBehavior = .quit {
+    @Published var closeBehavior: CloseBehavior = .defaultBehavior {
         didSet {
             defaults.set(closeBehavior.rawValue, forKey: "closeBehavior")
             onCloseBehaviorChange?()

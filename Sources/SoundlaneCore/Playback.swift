@@ -53,7 +53,8 @@ public enum Appearance: String, CaseIterable, Codable, Identifiable {
 public enum CloseBehavior: String, CaseIterable, Codable, Identifiable {
     case quit, background, ask
     public var id: String { rawValue }
-    public static func restored(_ raw: String?) -> Self { raw.flatMap(Self.init(rawValue:)) ?? .quit }
+    public static let defaultBehavior: Self = .ask
+    public static func restored(_ raw: String?) -> Self { raw.flatMap(Self.init(rawValue:)) ?? defaultBehavior }
     public var title: String {
         switch self {
         case .quit: return "Quit Application"

@@ -147,8 +147,9 @@ final class PlaybackTests: XCTestCase {
         XCTAssertEqual(WaveAnimation.height(at: -1, time: 0), 0)
     }
     func testCloseBehaviorDefaultsAndPersistence() throws {
-        XCTAssertEqual(CloseBehavior.restored(nil), .quit)
-        XCTAssertEqual(CloseBehavior.restored("invalid"), .quit)
+        XCTAssertEqual(CloseBehavior.defaultBehavior, .ask)
+        XCTAssertEqual(CloseBehavior.restored(nil), .ask)
+        XCTAssertEqual(CloseBehavior.restored("invalid"), .ask)
         XCTAssertEqual(CloseBehavior.allCases.count, 3)
         for behavior in CloseBehavior.allCases {
             XCTAssertEqual(CloseBehavior.restored(behavior.rawValue), behavior)

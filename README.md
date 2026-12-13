@@ -117,7 +117,7 @@ The workflow requires GitHub Actions to be enabled and permission to write relea
 ## v1.0.8 changes
 
 - Keyboard Shortcuts uses the same neutral background, appearance and selected accent as the player.
-- **On Window Close** in Settings: Quit Application (default), Continue in Background, or Ask Every Time. The selection is saved locally. Reopen the hidden player via its Dock icon or Window → Show Player. Command-W follows the preference on the main window; Command-Q always quits. Auxiliary windows close independently. A cancelled close confirmation leaves playback untouched.
+- **On Window Close** in Settings: Quit Application, Continue in Background, or Ask Every Time (default). The selection is saved locally. Reopen the hidden player via its Dock icon or Window → Show Player. Command-W follows the preference on the main window; Command-Q always quits. Auxiliary windows close independently. A cancelled close confirmation leaves playback untouched.
 
 ### Previous v1.0.7 changes
 
@@ -126,7 +126,7 @@ The workflow requires GitHub Actions to be enabled and permission to write relea
 - Customizable keyboard shortcuts with conflict checking, persistence, synchronized menus and hover hints, and reset to defaults.
 
 - Playlist uses 8-point top and side insets and a 16-point bottom inset, with 32-point track rows and subtle selection highlights. Short playlists fit their contents automatically; manually resize vertically if more space is desired.
-- Red close button and Command-W on the main player quit by default (configurable in v1.0.8). Settings closes independently.
+- Red close button and Command-W on the main player ask whether to quit or continue in the background by default (configurable in v1.0.8). Settings closes independently.
 - Shared native keyboard shortcuts and hover hints for playback, seeking, volume, playlist, favorites and settings.
 - Guard against invalid saved volume or audio positions, invalid audio duration and stale playback state after a failed automatic track transition.
 - Prevent clearing the library mid-import, cap shuffle history and remove deleted tracks from that history.
