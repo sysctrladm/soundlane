@@ -21,7 +21,7 @@ Soundlane is a native, lightweight music player focused on the files already on 
 
 <div align="center">
   <img src="docs/design-reference.png" width="760" alt="Soundlane player and theme panel design concept">
-  <p><sub>Approved visual direction (design mockup, not a screenshot of the running app).</sub></p>
+  <p><sub>Original player/theme concept (design mockup; predates the v1.0.5 icon, not a screenshot).</sub></p>
 </div>
 
 ## Features
@@ -30,7 +30,7 @@ Soundlane is a native, lightweight music player focused on the files already on 
 - **Local playback:** add audio files or folders; drag and drop into the player.
 - **Playback controls:** play, pause, previous, next, seek, volume, shuffle and repeat.
 - **Album information:** embedded artwork, track title, artist and duration.
-- **Playlist:** collapse to a compact player, expand, sort, reorder, remove and filter favorites.
+- **Playlist:** collapse to a compact player, expand or resize vertically, sort, reorder, remove and filter favorites.
 - **Personalization:** six accent themes, independent Light, Dark and System appearance settings.
 - **Persistence:** restores your playlist, favorites, last track and position without automatically playing on launch.
 
@@ -84,14 +84,14 @@ No Xcode, Homebrew or additional build tools are required on your Mac. Push the 
 
 ### Updating an existing repository
 
-The v1.0.4 source archive has project files at its root. Run these commands **inside your existing Soundlane Git repository**, after saving any local changes:
+The v1.0.5 source archive has project files at its root. Run these commands **inside your existing Soundlane Git repository**, after saving any local changes:
 
 ```sh
 cd ~/Downloads/Soundlane
 git pull --ff-only origin main
-unzip -o ~/Downloads/Soundlane-1.0.4-source.zip
+unzip -o ~/Downloads/Soundlane-1.0.5-source.zip
 git add .
-git commit -m "Release v1.0.4"
+git commit -m "Release v1.0.5"
 git push origin main
 ```
 
@@ -101,11 +101,21 @@ A successful build on `main` publishes the version in `Resources/Info.plist` to 
 
 The workflow requires GitHub Actions to be enabled and permission to write release contents. The native build and DMG styling are performed on GitHub; a GUI-capable Finder session on the macOS runner is needed to save the layout. If styling fails, the job stops instead of publishing an unstyled installer.
 
-## v1.0.4 changes
+## v1.0.5 changes
+
+- Selected flat monochrome music-note and waveform icon for Dock, Finder, settings and README.
+- Smaller 19 × 13-point title-bar mark, with foreground color adapting to appearance.
+- Native AppKit-owned main window; SwiftUI continues to render the player and settings.
+- Fixed width of 460 points. Expanded height is adjustable from 317 points up to the lesser of 720 points and the visible screen height (subject to the minimum); collapsed height is 216 points.
+- Native zoom button disabled; zoom and full-screen actions blocked. Only vertical manual resizing is allowed while expanded.
+- Remembers expanded height and playlist visibility, while preserving playback during resizing.
+- Existing installer, release automation and bundle identifier retained.
+
+### Previous v1.0.4 improvements
 
 - One app-wide appearance override; System clears the override and follows macOS.
 - 8-point gap below the playlist header.
-- Fixed-size player: window zoom, manual resizing and full screen disabled; playlist toggle still changes height.
+- Attempted to lock the window against zoom and full screen (superseded by v1.0.5 native window ownership).
 
 ### Previous v1.0.3 improvements
 

@@ -60,5 +60,13 @@ final class PlaybackTests: XCTestCase {
         XCTAssertEqual(PlayerLayout.height(expanded: false), 216)
         XCTAssertEqual(PlayerLayout.height(expanded: true), 390)
     }
+    func testVerticalOnlyResize() {
+        XCTAssertEqual(PlayerLayout.constrainedSize(CGSize(width: 900, height: 500), expanded: true, available: 800), CGSize(width: 460, height: 500))
+        XCTAssertEqual(PlayerLayout.constrainedSize(CGSize(width: 120, height: 100), expanded: true, available: 800), CGSize(width: 460, height: PlayerLayout.minimumExpandedHeight))
+        XCTAssertEqual(PlayerLayout.constrainedSize(CGSize(width: 900, height: 900), expanded: true, available: 600), CGSize(width: 460, height: 600))
+        XCTAssertEqual(PlayerLayout.constrainedSize(CGSize(width: 900, height: 900), expanded: true, available: 1000), CGSize(width: 460, height: 720))
+        XCTAssertEqual(PlayerLayout.constrainedSize(CGSize(width: 900, height: 500), expanded: false, available: 800), CGSize(width: 460, height: 216))
+        XCTAssertEqual(PlayerLayout.restoredHeight(800, available: 1000), 720)
+    }
     func testThemes() { XCTAssertEqual(Theme.allCases.count, 6); XCTAssertEqual(Theme.graphite.rgb, 0xADB5C1) }
 }

@@ -23,6 +23,7 @@ for size in 16 32 128 256 512; do
   sips -z "$double" "$double" Resources/AppIcon.png --out "$work/AppIcon.iconset/icon_${size}x${size}@2x.png" >/dev/null
 done
 iconutil -c icns "$work/AppIcon.iconset" -o "$app/Contents/Resources/AppIcon.icns"
+cp Resources/BrandMark.png "$app/Contents/Resources/BrandMark.png"
 codesign --force --sign - "$app"
 codesign --verify --strict --verbose=2 "$app"
 # Stage a writable image, apply Finder styling, then compress it. No extra packages.

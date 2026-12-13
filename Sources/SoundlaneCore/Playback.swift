@@ -52,7 +52,7 @@ public enum Appearance: String, CaseIterable, Codable, Identifiable {
 
 public enum PlayerLayout {
     public static let width: CGFloat = 460
-    public static let minimumWidth: CGFloat = 400
+    public static let minimumWidth: CGFloat = width
     public static let titleHeight: CGFloat = 32
     public static let nowPlayingHeight: CGFloat = 148
     public static let playlistHeaderHeight: CGFloat = 34
@@ -63,14 +63,25 @@ public enum PlayerLayout {
     public static let compactHeight: CGFloat = titleHeight + nowPlayingHeight + playlistHeaderHeight + 2
     public static let expandedHeight: CGFloat = compactHeight + 1 + 5 * rowHeight + 3
     public static let minimumExpandedHeight: CGFloat = compactHeight + 101
+    public static let maximumExpandedHeight: CGFloat = 720
     public static func height(expanded: Bool) -> CGFloat { expanded ? expandedHeight : compactHeight }
     // Preserve the top-left corner when changing playlist visibility.
     public static func resizedFrame(_ frame: CGRect, width: CGFloat, height: CGFloat) -> CGRect {
         CGRect(x: frame.minX, y: frame.maxY - height, width: width, height: height)
     }
+    public static func heightBounds(expanded: Bool, available: CGFloat) -> ClosedRange<CGFloat> {
+        guard expanded else { return compactHeight...compactHeight }
+        let usable = available.isFinite ? available : maximumExpandedHeight
+        let upper = max(minimumExpandedHeight, min(maximumExpandedHeight, usable))
+        return minimumExpandedHeight...upper
+    }
+    public static func constrainedSize(_ proposed: CGSize, expanded: Bool, available: CGFloat) -> CGSize {
+        let bounds = heightBounds(expanded: expanded, available: available)
+        let height = proposed.height.isFinite ? proposed.height : Self.height(expanded: expanded)
+        return CGSize(width: width, height: min(bounds.upperBound, max(bounds.lowerBound, height)))
+    }
     public static func restoredHeight(_ saved: CGFloat, available: CGFloat) -> CGFloat {
-        let usable = available.isFinite ? max(minimumExpandedHeight, available) : expandedHeight
         let preferred = saved.isFinite && saved >= minimumExpandedHeight ? saved : expandedHeight
-        return min(preferred, usable)
+        return constrainedSize(CGSize(width: width, height: preferred), expanded: true, available: available).height
     }
 }

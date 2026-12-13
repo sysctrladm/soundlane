@@ -29,80 +29,6 @@ extension Appearance {
     }
 }
 
-// One owner for window geometry: AppKit. The SwiftUI content has a constant
-// minimum size, so hiding the list never triggers a competing resize.
-private struct PlayerWindow: NSViewRepresentable {
-    var expanded: Bool
-    func makeNSView(context: Context) -> Bridge { Bridge() }
-    func updateNSView(_ view: Bridge, context: Context) {
-        view.expanded = expanded
-        view.scheduleUpdate()
-    }
-    final class Bridge: NSView {
-        var expanded = true
-        private weak var configuredWindow: NSWindow?
-        private var previousExpanded: Bool?
-        private var pending = false
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            scheduleUpdate()
-        }
-        func scheduleUpdate() {
-            guard !pending else { return }
-            pending = true
-            DispatchQueue.main.async { [weak self] in
-                guard let self else { return }
-                self.pending = false
-                self.configure()
-            }
-        }
-        private func configure() {
-            guard let window else { return }
-            let first = configuredWindow !== window
-            if first {
-                configuredWindow = window
-                window.styleMask.insert(.fullSizeContentView)
-                window.titleVisibility = .hidden
-                window.titlebarAppearsTransparent = true
-                window.titlebarSeparatorStyle = .none
-                window.isMovableByWindowBackground = false
-                window.appearance = nil // inherit the app-wide appearance
-            }
-            // The player is a fixed-size utility window. Only the playlist
-            // toggle changes its height; no manual resizing, zoom or full screen.
-            if window.styleMask.contains(.resizable) { window.styleMask.remove(.resizable) }
-            var behavior = window.collectionBehavior
-            behavior.subtract([.fullScreenPrimary, .fullScreenAuxiliary, .fullScreenAllowsTiling])
-            behavior.formUnion([.fullScreenNone, .fullScreenDisallowsTiling])
-            if window.collectionBehavior != behavior { window.collectionBehavior = behavior }
-            window.standardWindowButton(.zoomButton)?.isEnabled = false
-            let size = NSSize(width: PlayerLayout.width, height: PlayerLayout.height(expanded: expanded))
-            guard first || previousExpanded != expanded else {
-                // Retain the constraints if SwiftUI updates window sizing.
-                if window.minSize != size { window.minSize = size }
-                if window.maxSize != size { window.maxSize = size }
-                return
-            }
-            previousExpanded = expanded
-            let old = window.frame
-            let screen = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame
-            // Release both old constraints before the programmatic size change.
-            window.minSize = NSSize(width: 0, height: 0)
-            window.maxSize = NSSize(width: 10000, height: 10000)
-            var target = PlayerLayout.resizedFrame(old, width: size.width, height: size.height)
-            if first, let screen {
-                target.origin.x = max(screen.minX, min(target.minX, screen.maxX - size.width))
-                target.origin.y = max(screen.minY, min(target.minY, screen.maxY - size.height))
-            }
-            window.setFrame(target, display: true, animate: false)
-            window.minSize = size
-            window.maxSize = size
-            window.standardWindowButton(.zoomButton)?.isEnabled = false
-        }
-    }
-}
-
 private extension View {
     @ViewBuilder func activationClicks() -> some View {
         if #available(macOS 15.0, *) { self.allowsWindowActivationEvents() }
@@ -111,36 +37,17 @@ private extension View {
 }
 extension Theme { var color: Color { Color(red: Double((rgb >> 16) & 255)/255, green: Double((rgb >> 8) & 255)/255, blue: Double(rgb & 255)/255) } }
 
-@main struct SoundlaneApp: App {
-    @StateObject private var player = Player()
-    var body: some Scene {
-        WindowGroup("Soundlane") {
-            PlayerView(player: player)
-                .onAppear { player.appearance.applyToApplication() }
-                .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in player.save() }
-        }
-        .windowStyle(.hiddenTitleBar)
-        .defaultSize(width: PlayerLayout.width, height: PlayerLayout.expandedHeight)
-        .windowResizability(.automatic)
-        .commands {
-            CommandGroup(replacing: .newItem) {
-                Button("Add Files…") { player.choose() }.keyboardShortcut("o")
-                Button("Add Folder…") { player.choose(folder: true) }.keyboardShortcut("o", modifiers: [.command, .shift])
+struct BrandMark: View {
+    var color: Color = .primary
+    private static let image = Bundle.main.url(forResource: "BrandMark", withExtension: "png").flatMap { NSImage(contentsOf: $0) }
+    var body: some View {
+        Group {
+            if let image = Self.image {
+                Image(nsImage: image).renderingMode(.template).resizable().scaledToFit().foregroundStyle(color)
+            } else {
+                Image(systemName: "music.note").resizable().scaledToFit().foregroundStyle(color)
             }
-            CommandMenu("Playback") {
-                Button(player.playing ? "Pause" : "Play") { player.toggle() }.keyboardShortcut(.space, modifiers: [])
-                Button("Next Track") { player.next() }.keyboardShortcut(.rightArrow, modifiers: [.command])
-                Button("Previous Track") { player.previous() }.keyboardShortcut(.leftArrow, modifiers: [.command])
-                Toggle("Shuffle", isOn: $player.shuffle)
-                Button("Repeat: \(player.repeatMode.rawValue.capitalized)") { player.repeatMode = player.repeatMode.next }
-            }
-            CommandMenu("Theme") {
-                Picker("Accent", selection: $player.theme) { ForEach(Theme.allCases) { theme in Text(theme.name).tag(theme) } }
-                Divider()
-                Picker("Appearance", selection: $player.appearance) { ForEach(Appearance.allCases) { appearance in Text(appearance.name).tag(appearance) } }
-            }
-        }
-        Settings { ThemeSettings(player: player).onAppear { player.appearance.applyToApplication() } }
+        }.accessibilityHidden(true)
     }
 }
 
@@ -159,7 +66,8 @@ struct PlayerView: View {
     private var panel: Color { colors.panel }
     private var divider: Color { colors.divider }
     private var secondary: Color { colors.secondary }
-    @AppStorage("playlistExpanded") private var expanded = true
+    @ObservedObject var layout: WindowLayoutState
+    private var expanded: Bool { layout.expanded }
     @State private var showThemes = false
     @State private var clearConfirm = false
     @State private var dropTarget = false
@@ -176,12 +84,9 @@ struct PlayerView: View {
                 playlist.frame(minHeight: 0, maxHeight: .infinity)
             }
         }
-        .frame(width: PlayerLayout.width)
-        .frame(minHeight: PlayerLayout.compactHeight,
-               idealHeight: PlayerLayout.expandedHeight, maxHeight: .infinity, alignment: .top)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .foregroundStyle(colors.foreground)
         .background(colors.background)
-        .background(PlayerWindow(expanded: expanded).allowsHitTesting(false))
         .activationClicks()
         .ignoresSafeArea(.container, edges: .top)
         .overlay { if dropTarget { RoundedRectangle(cornerRadius: 10).strokeBorder(accent, style: StrokeStyle(lineWidth: 2, dash: [6])).allowsHitTesting(false) } }
@@ -191,7 +96,7 @@ struct PlayerView: View {
     }
     private var titlebar: some View {
         ZStack {
-            HStack(spacing: 5) { WaveMark(color: colors.foreground); Text("Soundlane").font(.system(size: 13, weight: .semibold)) }
+            HStack(spacing: 5) { BrandMark(color: colors.foreground).frame(width: 19, height: 13); Text("Soundlane").font(.system(size: 13, weight: .semibold)) }
             HStack { Spacer(); Button { showThemes.toggle() } label: { Image(systemName: "ellipsis").font(.system(size: 13, weight: .semibold)).frame(width: 34, height: 30).contentShape(Rectangle()) }.buttonStyle(.plain).help("Themes and settings").popover(isPresented: $showThemes, arrowEdge: .bottom) { ThemeSettings(player: player) } }
         }.padding(.horizontal, 9).frame(height: PlayerLayout.titleHeight).background(panel)
     }
@@ -248,7 +153,7 @@ struct PlayerView: View {
             Spacer()
             Menu { Button("Add Files…") { player.choose() }; Button("Add Folder…") { player.choose(folder: true) } } label: { Label("Add", systemImage: "plus").font(.system(size: 11, weight: .medium)).padding(.horizontal, 4).frame(minHeight: 24).contentShape(Rectangle()) }.fixedSize().menuStyle(.borderlessButton).menuIndicator(.hidden).padding(.horizontal, 5).padding(.vertical, 3).background(colors.button, in: RoundedRectangle(cornerRadius: 5))
             Menu { Toggle("Favorites Only", isOn: $player.favoritesOnly); Button("Sort by Title") { player.sortByTitle() }; Divider(); Button("Clear Playlist…", role: .destructive) { clearConfirm = true } } label: { Image(systemName: "ellipsis").frame(width: 24, height: 24).contentShape(Rectangle()) }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().padding(.horizontal, 5).padding(.vertical, 3).background(colors.button, in: RoundedRectangle(cornerRadius: 5))
-            Button { var transaction = Transaction(); transaction.disablesAnimations = true; withTransaction(transaction) { expanded.toggle() } } label: { Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.system(size: 11, weight: .semibold)).frame(width: 30, height: 30).contentShape(Rectangle()) }.buttonStyle(.plain).help(expanded ? "Collapse playlist" : "Expand playlist")
+            Button { var transaction = Transaction(); transaction.disablesAnimations = true; withTransaction(transaction) { layout.toggle() } } label: { Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.system(size: 11, weight: .semibold)).frame(width: 30, height: 30).contentShape(Rectangle()) }.buttonStyle(.plain).help(expanded ? "Collapse playlist" : "Expand playlist")
         }.font(.system(size: 12)).padding(.horizontal, 17).frame(height: PlayerLayout.playlistHeaderHeight).background(panel)
     }
     private var playlist: some View {
@@ -346,10 +251,10 @@ struct ThemeSettings: View {
             Rectangle().fill(divider).frame(height: 1)
             HStack { Image(systemName: "speaker.wave.2"); Slider(value: $player.volume, in: 0...1).tint(player.theme.color).accessibilityLabel("Volume") }
             HStack(spacing: 12) {
-                WaveMark(color: .white).frame(width: 34, height: 34).background(Color.black, in: RoundedRectangle(cornerRadius: 10)).overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(divider) }
+                BrandMark(color: .white).frame(width: 23, height: 18).frame(width: 34, height: 34).background(Color.black, in: RoundedRectangle(cornerRadius: 10)).overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(divider) }
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Soundlane").font(.system(size: 14, weight: .semibold))
-                    Text("v\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.4") · RootPrompt").font(.system(size: 12)).foregroundStyle(secondary)
+                    Text("v\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.5") · RootPrompt").font(.system(size: 12)).foregroundStyle(secondary)
                 }
                 Spacer()
             }.padding(10).background(panel, in: RoundedRectangle(cornerRadius: 12))
