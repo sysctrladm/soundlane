@@ -39,7 +39,7 @@ public enum Queue {
     public static func time(_ seconds: Double) -> String {
         guard seconds.isFinite, seconds >= 0, seconds < Double(Int.max) else { return "0:00" }
         let n = Int(seconds)
-        return n >= 3600 ? String(format: "%d:%02d:%02d", n/3600, n/60%60, n%60) : String(format: "%d:%02d", n/60, n%60)
+        return n >= 3600 ? String(format: "%lld:%02lld:%02lld", Int64(n/3600), Int64(n/60%60), Int64(n%60)) : String(format: "%lld:%02lld", Int64(n/60), Int64(n%60))
     }
 }
 
@@ -58,30 +58,46 @@ public enum PlayerLayout {
     public static let playlistHeaderHeight: CGFloat = 34
     public static let artworkSize: CGFloat = 112
     public static let playSize: CGFloat = 38
-    public static let rowHeight: CGFloat = 34
-    public static let playlistTopSpacing: CGFloat = 8
+    public static let rowHeight: CGFloat = 32
+    public static let playlistInset: CGFloat = 8
+    public static let rowSpacing: CGFloat = 2
+    public static let playlistTopSpacing: CGFloat = playlistInset
     public static let compactHeight: CGFloat = titleHeight + nowPlayingHeight + playlistHeaderHeight + 2
-    public static let expandedHeight: CGFloat = compactHeight + 1 + 5 * rowHeight + 3
-    public static let minimumExpandedHeight: CGFloat = compactHeight + 101
+    public static let expandedHeight: CGFloat = 390
+    public static let playlistDividerHeight: CGFloat = 1
+    public static let minimumExpandedHeight: CGFloat = compactHeight + playlistDividerHeight + 2 * playlistInset + rowHeight
+    public static let emptyMinimumHeight: CGFloat = compactHeight + 101
+    public static let automaticVisibleRows = 5
+    // Keep both outer insets visible when the playlist fits without scrolling.
+    public static func automaticHeight(trackCount: Int) -> CGFloat {
+        guard trackCount > 0 else { return expandedHeight }
+        let rows = CGFloat(min(trackCount, automaticVisibleRows))
+        return compactHeight + playlistDividerHeight + 2 * playlistInset + rows * rowHeight + (rows - 1) * rowSpacing
+    }
     public static let maximumExpandedHeight: CGFloat = 720
     public static func height(expanded: Bool) -> CGFloat { expanded ? expandedHeight : compactHeight }
     // Preserve the top-left corner when changing playlist visibility.
     public static func resizedFrame(_ frame: CGRect, width: CGFloat, height: CGFloat) -> CGRect {
         CGRect(x: frame.minX, y: frame.maxY - height, width: width, height: height)
     }
-    public static func heightBounds(expanded: Bool, available: CGFloat) -> ClosedRange<CGFloat> {
+    public static func heightBounds(expanded: Bool, available: CGFloat, trackCount: Int? = nil) -> ClosedRange<CGFloat> {
         guard expanded else { return compactHeight...compactHeight }
         let usable = available.isFinite ? available : maximumExpandedHeight
-        let upper = max(minimumExpandedHeight, min(maximumExpandedHeight, usable))
-        return minimumExpandedHeight...upper
+        let minimum = trackCount == 0 ? emptyMinimumHeight : minimumExpandedHeight
+        let upper = max(minimum, min(maximumExpandedHeight, usable))
+        return minimum...upper
     }
-    public static func constrainedSize(_ proposed: CGSize, expanded: Bool, available: CGFloat) -> CGSize {
-        let bounds = heightBounds(expanded: expanded, available: available)
+    public static func constrainedSize(_ proposed: CGSize, expanded: Bool, available: CGFloat, trackCount: Int? = nil) -> CGSize {
+        let bounds = heightBounds(expanded: expanded, available: available, trackCount: trackCount)
         let height = proposed.height.isFinite ? proposed.height : Self.height(expanded: expanded)
         return CGSize(width: width, height: min(bounds.upperBound, max(bounds.lowerBound, height)))
     }
     public static func restoredHeight(_ saved: CGFloat, available: CGFloat) -> CGFloat {
         let preferred = saved.isFinite && saved >= minimumExpandedHeight ? saved : expandedHeight
         return constrainedSize(CGSize(width: width, height: preferred), expanded: true, available: available).height
+    }
+    public static func playlistHeight(trackCount: Int, manualHeight: CGFloat?, available: CGFloat) -> CGFloat {
+        let preferred = manualHeight.flatMap { $0.isFinite && $0 >= minimumExpandedHeight ? $0 : nil } ?? automaticHeight(trackCount: trackCount)
+        return constrainedSize(CGSize(width: width, height: preferred), expanded: true, available: available, trackCount: trackCount).height
     }
 }

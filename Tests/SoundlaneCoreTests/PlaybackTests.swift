@@ -68,5 +68,40 @@ final class PlaybackTests: XCTestCase {
         XCTAssertEqual(PlayerLayout.constrainedSize(CGSize(width: 900, height: 500), expanded: false, available: 800), CGSize(width: 460, height: 216))
         XCTAssertEqual(PlayerLayout.restoredHeight(800, available: 1000), 720)
     }
+    func testPlaylistInsetsAndHighlight() {
+        XCTAssertEqual(PlayerLayout.playlistInset, 8)
+        XCTAssertEqual(PlayerLayout.playlistTopSpacing, PlayerLayout.playlistInset)
+        XCTAssertEqual(PlayerLayout.rowHeight, 32)
+        XCTAssertEqual(PlayerLayout.rowSpacing, 2)
+        XCTAssertEqual(PlayerLayout.expandedHeight, 390)
+    }
+    func testAutomaticPlaylistHeight() {
+        XCTAssertEqual(PlayerLayout.automaticHeight(trackCount: 1), 265)
+        XCTAssertEqual(PlayerLayout.automaticHeight(trackCount: 2), 299)
+        XCTAssertEqual(PlayerLayout.automaticHeight(trackCount: 5), 401)
+        XCTAssertEqual(PlayerLayout.automaticHeight(trackCount: 100), 401)
+        XCTAssertEqual(PlayerLayout.automaticHeight(trackCount: 0), 390)
+        let content = PlayerLayout.automaticHeight(trackCount: 1) - PlayerLayout.compactHeight - PlayerLayout.playlistDividerHeight - PlayerLayout.rowHeight
+        XCTAssertEqual(content, 2 * PlayerLayout.playlistInset)
+        XCTAssertEqual(PlayerLayout.playlistHeight(trackCount: 1, manualHeight: nil, available: 800), 265)
+        XCTAssertEqual(PlayerLayout.playlistHeight(trackCount: 1, manualHeight: 450, available: 800), 450)
+        XCTAssertEqual(PlayerLayout.playlistHeight(trackCount: 100, manualHeight: nil, available: 350), 350)
+        XCTAssertEqual(PlayerLayout.playlistHeight(trackCount: 0, manualHeight: 265, available: 800), 317)
+    }
+    func testShortcutBindings() {
+        let bindings = PlayerShortcut.allCases.map { "\($0.key):\($0.modifiers.rawValue)" }
+        XCTAssertEqual(Set(bindings).count, bindings.count)
+        XCTAssertEqual(PlayerShortcut.playPause.hint("Play"), "Play (Space)")
+        XCTAssertEqual(PlayerShortcut.next.display, "⌘→")
+        XCTAssertEqual(PlayerShortcut.addFolder.display, "⌘⇧O")
+        XCTAssertEqual(PlayerShortcut.backward.display, "⌥←")
+        XCTAssertEqual(PlayerShortcut.close.display, "⌘W")
+        XCTAssertEqual(PlayerShortcut.playlist.display, "⌘L")
+    }
+    func testLongTimeFormatting() {
+        XCTAssertEqual(Queue.time(3600 * 3_000_000_000.0), "3000000000:00:00")
+        XCTAssertEqual(Queue.time(-1), "0:00")
+        XCTAssertEqual(Queue.time(.nan), "0:00")
+    }
     func testThemes() { XCTAssertEqual(Theme.allCases.count, 6); XCTAssertEqual(Theme.graphite.rgb, 0xADB5C1) }
 }

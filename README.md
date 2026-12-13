@@ -72,7 +72,18 @@ Audio decoding depends on AVFoundation; damaged or unsupported files are reporte
 | ⌘ ⇧ O | Add folder |
 | ⌘ → | Next track |
 | ⌘ ← | Previous track |
+| ⌥ ← / → | Seek backward / forward 5 seconds |
+| ⌘ ↑ / ↓ | Raise / lower volume by 5% |
+| ⌘ ⇧ S | Toggle shuffle |
+| ⌘ ⇧ R | Cycle repeat |
+| ⌘ D | Toggle current track favorite |
+| ⌘ L | Collapse / expand playlist |
 | ⌘ , | Settings |
+| ⌘ M | Minimize |
+| ⌘ W | Close window (quits when closing the main player) |
+| ⌘ Q | Quit |
+
+Hover over player controls for their shortcuts. Commands also appear in the macOS menu bar. Closing the main player stops playback and saves its last position; closing only Settings leaves the player running.
 
 ## Privacy
 
@@ -84,14 +95,14 @@ No Xcode, Homebrew or additional build tools are required on your Mac. Push the 
 
 ### Updating an existing repository
 
-The v1.0.5 source archive has project files at its root. Run these commands **inside your existing Soundlane Git repository**, after saving any local changes:
+The v1.0.6 source archive has project files at its root. Run these commands **inside your existing Soundlane Git repository**, after saving any local changes:
 
 ```sh
 cd ~/Downloads/Soundlane
 git pull --ff-only origin main
-unzip -o ~/Downloads/Soundlane-1.0.5-source.zip
+unzip -o ~/Downloads/Soundlane-1.0.6-source.zip
 git add .
-git commit -m "Release v1.0.5"
+git commit -m "Release v1.0.6"
 git push origin main
 ```
 
@@ -101,14 +112,23 @@ A successful build on `main` publishes the version in `Resources/Info.plist` to 
 
 The workflow requires GitHub Actions to be enabled and permission to write release contents. The native build and DMG styling are performed on GitHub; a GUI-capable Finder session on the macOS runner is needed to save the layout. If styling fails, the job stops instead of publishing an unstyled installer.
 
-## v1.0.5 changes
+## v1.0.6 changes
+
+- Equal 8-point playlist insets, slimmer 32-point track rows and more subtle selection highlights. Short playlists fit their contents automatically; manually resize vertically if more space is desired.
+- Red close button and Command-W on the main player quit Soundlane, stopping playback and saving the exact position. Settings closes independently.
+- Shared native keyboard shortcuts and hover hints for playback, seeking, volume, playlist, favorites and settings.
+- Guard against invalid saved volume or audio positions, invalid audio duration and stale playback state after a failed automatic track transition.
+- Prevent clearing the library mid-import, cap shuffle history and remove deleted tracks from that history.
+- Preserve the v1.0.5 icon, title bar, vertical-only window resizing and automatic releases.
+
+### Previous v1.0.5 improvements
 
 - Selected flat monochrome music-note and waveform icon for Dock, Finder, settings and README.
 - Smaller 19 × 13-point title-bar mark, with foreground color adapting to appearance.
 - Native AppKit-owned main window; SwiftUI continues to render the player and settings.
-- Fixed width of 460 points. Expanded height is adjustable from 317 points up to the lesser of 720 points and the visible screen height (subject to the minimum); collapsed height is 216 points.
+- Fixed width of 460 points. Expanded height is adjustable from 265 points (317 for an empty playlist) up to the lesser of 720 points and the visible screen height (subject to the minimum); collapsed height is 216 points.
 - Native zoom button disabled; zoom and full-screen actions blocked. Only vertical manual resizing is allowed while expanded.
-- Remembers expanded height and playlist visibility, while preserving playback during resizing.
+- Remembers manually adjusted expanded height and playlist visibility, while preserving playback during resizing. Changes in visible track count restore the automatic fit.
 - Existing installer, release automation and bundle identifier retained.
 
 ### Previous v1.0.4 improvements
@@ -119,7 +139,7 @@ The workflow requires GitHub Actions to be enabled and permission to write relea
 
 ### Previous v1.0.3 improvements
 
-- 460 × 390-point default expanded player; 216-point collapsed target.
+- 460-point fixed width; empty expanded player 390 points, one track 265 points, up to five visible rows by default; 216-point collapsed target.
 - Top-anchored playlist resizing.
 - Full button hit areas, separate playlist actions, activation events on macOS 15+ and seek on drag release.
 - Custom DMG background and drag-to-Applications installer.

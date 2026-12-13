@@ -33,6 +33,9 @@ struct Track: Codable, Identifiable, Equatable {
     @Published var shuffle = false { didSet { defaults.set(shuffle, forKey: "shuffle") } }
     @Published var repeatMode: RepeatMode = .off { didSet { defaults.set(repeatMode.rawValue, forKey: "repeat") } }
     @Published var volume: Double = 0.8 { didSet { audio?.volume = Float(volume); defaults.set(volume, forKey: "volume") } }
+    func adjustVolume(_ delta: Double) { volume = min(1, max(0, volume + delta)) }
+    func seekRelative(_ delta: Double) { seek(elapsed + delta) }
+    func toggleCurrentFavorite() { if let current { toggleFavorite(current) } }
     @Published private(set) var favorites: Set<URL> = []
     private var audio: AVAudioPlayer?
     private var timer: Timer?
@@ -50,7 +53,7 @@ struct Track: Codable, Identifiable, Equatable {
         theme = Theme(rawValue: defaults.string(forKey: "theme") ?? "") ?? .ocean
         shuffle = defaults.bool(forKey: "shuffle")
         repeatMode = RepeatMode(rawValue: defaults.string(forKey: "repeat") ?? "") ?? .off
-        if let v = defaults.object(forKey: "volume") as? Double { volume = min(1, max(0, v)) }
+        if let v = defaults.object(forKey: "volume") as? Double, v.isFinite { volume = min(1, max(0, v)) }
         if let data = try? Data(contentsOf: storage.appendingPathComponent("Library.json")), let saved = try? JSONDecoder().decode(Saved.self, from: data) {
             tracks = saved.tracks; favorites = saved.favorites
             if let t = tracks.first(where: { $0.url == saved.current }) {
@@ -63,7 +66,9 @@ struct Track: Codable, Identifiable, Equatable {
     }
     private func tick() {
         guard let audio, playing else { return }
-        elapsed = audio.currentTime
+        let position = audio.currentTime
+        guard position.isFinite, position >= 0, position < Double(Int.max) else { return }
+        elapsed = position
         let second = Int(elapsed)
         if second % 10 == 0 && second != lastSavedSecond { lastSavedSecond = second; save() }
     }
@@ -74,7 +79,15 @@ struct Track: Codable, Identifiable, Equatable {
             try JSONEncoder().encode(state).write(to: storage.appendingPathComponent("Library.json"), options: .atomic)
         } catch { NSLog("Soundlane: could not save library: %@", error.localizedDescription) }
     }
+    func shutdown() {
+        timer?.invalidate(); timer = nil
+        artworkTask?.cancel()
+        if let audio, playing, audio.currentTime.isFinite { elapsed = audio.currentTime }
+        audio?.pause(); playing = false
+        save()
+    }
     func choose(folder: Bool = false) {
+        guard !importing else { return }
         let panel = NSOpenPanel()
         panel.canChooseFiles = !folder; panel.canChooseDirectories = folder
         panel.allowsMultipleSelection = true
@@ -113,12 +126,17 @@ struct Track: Codable, Identifiable, Equatable {
               let value = try? await item.load(.stringValue), !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         return value
     }
-    func load(_ track: Track, autoplay: Bool = true, position: Double = 0, recordHistory: Bool = true) {
+    @discardableResult func load(_ track: Track, autoplay: Bool = true, position: Double = 0, recordHistory: Bool = true) -> Bool {
         do {
             let next = try AVAudioPlayer(contentsOf: track.url)
-            if recordHistory, let previous = current, previous != track { history.append(previous.url) }
+            guard next.duration.isFinite, next.duration > 0 else { message = "Invalid audio duration for \(track.title)."; return false }
+            if recordHistory, let previous = current, previous != track {
+                history.append(previous.url)
+                if history.count > 500 { history.removeFirst(history.count - 500) }
+            }
             audio?.stop(); audio = next; next.delegate = self; next.volume = Float(volume)
-            next.prepareToPlay(); next.currentTime = min(max(0, position), next.duration)
+            next.prepareToPlay(); next.currentTime = position.isFinite ? min(max(0, position), next.duration) : 0
+            lastSavedSecond = -1
             current = track; elapsed = next.currentTime; artwork = nil
             playing = autoplay && next.play()
             if autoplay && !playing { message = "Could not start playback." }
@@ -131,7 +149,8 @@ struct Track: Codable, Identifiable, Equatable {
                 if let data { self.artwork = NSImage(data: data) }
             }
             save()
-        } catch { message = "Could not open \(track.title). The file may have moved or its format is unsupported.\n\(error.localizedDescription)" }
+            return !autoplay || playing
+        } catch { message = "Could not open \(track.title). The file may have moved or its format is unsupported.\n\(error.localizedDescription)"; return false }
     }
     func toggle() {
         if let audio {
@@ -142,8 +161,14 @@ struct Track: Codable, Identifiable, Equatable {
     }
     func seek(_ value: Double) { guard let audio, value.isFinite else { return }; audio.currentTime = min(max(0, value), audio.duration); elapsed = audio.currentTime; save() }
     func next(automatic: Bool = false) {
-        if let id = Queue.next(in: visibleTracks.map(\.url), current: current?.url, repeatMode: repeatMode, shuffle: shuffle, automatic: automatic), let track = tracks.first(where: { $0.url == id }) { load(track) }
-        else if automatic { audio?.stop(); playing = false; elapsed = duration; save() }
+        let finishedAudio = audio
+        if let id = Queue.next(in: visibleTracks.map(\.url), current: current?.url, repeatMode: repeatMode, shuffle: shuffle, automatic: automatic), let track = tracks.first(where: { $0.url == id }), load(track) { return }
+        if automatic {
+            audio?.pause(); playing = false
+            if audio === finishedAudio { audio?.currentTime = duration; elapsed = duration }
+            else { elapsed = audio?.currentTime ?? 0 }
+            save()
+        }
     }
     func previous() {
         if elapsed > 3 { seek(0); return }
@@ -152,23 +177,26 @@ struct Track: Codable, Identifiable, Equatable {
     }
     func toggleFavorite(_ track: Track) { if favorites.contains(track.url) { favorites.remove(track.url) } else { favorites.insert(track.url) }; save() }
     func remove(_ track: Track) {
-        tracks.removeAll { $0 == track }; favorites.remove(track.url)
+        tracks.removeAll { $0 == track }; favorites.remove(track.url); history.removeAll { $0 == track.url }
         if current == track { stop(); if let first = visibleTracks.first { load(first, autoplay: false) } }
         save()
     }
     private func stop() { audio?.stop(); audio = nil; current = nil; playing = false; elapsed = 0; artworkTask?.cancel(); artwork = nil }
-    func clear() { stop(); tracks = []; favorites = []; history = []; save() }
+    func clear() {
+        guard !importing else { message = "Wait for the current import to finish before clearing the playlist."; return }
+        stop(); tracks = []; favorites = []; history = []; save()
+    }
     func move(_ track: Track, by offset: Int) { guard let i = tracks.firstIndex(of: track), tracks.indices.contains(i + offset) else { return }; tracks.swapAt(i, i + offset); save() }
     func sortByTitle() { tracks.sort { $0.title.localizedStandardCompare($1.title) == .orderedAscending }; save() }
     nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
         Task { @MainActor [weak self] in
             guard let self, self.audio === player else { return }
-            if flag { self.next(automatic: true) } else { self.playing = false; self.message = "Playback ended unexpectedly."; self.save() }
+            if flag { self.next(automatic: true) } else { self.playing = false; self.elapsed = player.currentTime; self.message = "Playback ended unexpectedly."; self.save() }
         }
     }
     nonisolated func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) {
         Task { @MainActor [weak self] in
-            guard let self, self.audio === player else { return }; self.playing = false; self.message = error?.localizedDescription ?? "Audio decoding failed."; self.save()
+            guard let self, self.audio === player else { return }; player.pause(); self.playing = false; self.elapsed = player.currentTime; self.message = error?.localizedDescription ?? "Audio decoding failed."; self.save()
         }
     }
 }

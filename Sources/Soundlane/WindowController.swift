@@ -5,6 +5,7 @@ import SoundlaneCore
 @MainActor final class WindowLayoutState: ObservableObject {
     @Published private(set) var expanded: Bool
     var onToggle: (() -> Void)?
+    var onTracksChanged: (() -> Void)?
     init() { expanded = UserDefaults.standard.object(forKey: "playlistExpanded") as? Bool ?? true }
     func toggle() {
         expanded.toggle()
@@ -37,9 +38,14 @@ private final class PlayerPanel: NSWindow {
     private var settings: NSWindow?
     private var adjusting = false
     private let defaults = UserDefaults.standard
-    private var preferredHeight: CGFloat {
-        get { CGFloat(defaults.object(forKey: "expandedPlayerHeight") as? Double ?? Double(PlayerLayout.expandedHeight)) }
-        set { defaults.set(Double(newValue), forKey: "expandedPlayerHeight") }
+    private var lastTrackCount = 0
+    // A new key intentionally discards old oversized v1.0.5 window heights.
+    private var preferredHeight: CGFloat? {
+        get { (defaults.object(forKey: "manualPlaylistHeightV106") as? Double).map { CGFloat($0) } }
+        set {
+            if let newValue { defaults.set(Double(newValue), forKey: "manualPlaylistHeightV106") }
+            else { defaults.removeObject(forKey: "manualPlaylistHeightV106") }
+        }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -48,7 +54,7 @@ private final class PlayerPanel: NSWindow {
         openPlayer()
         NSApp.activate(ignoringOtherApps: true)
     }
-    func applicationWillTerminate(_ notification: Notification) { player.save() }
+    func applicationWillTerminate(_ notification: Notification) { player.shutdown() }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         openPlayer()
         return true
@@ -61,7 +67,8 @@ private final class PlayerPanel: NSWindow {
             return
         }
         let screen = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1024, height: 768)
-        let height = layout.expanded ? PlayerLayout.restoredHeight(preferredHeight, available: screen.height) : PlayerLayout.compactHeight
+        lastTrackCount = player.visibleTracks.count
+        let height = layout.expanded ? PlayerLayout.playlistHeight(trackCount: lastTrackCount, manualHeight: preferredHeight, available: screen.height) : PlayerLayout.compactHeight
         let panel = PlayerPanel(contentRect: NSRect(x: 0, y: 0, width: PlayerLayout.width, height: height),
                                 styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                                 backing: .buffered, defer: false)
@@ -81,6 +88,7 @@ private final class PlayerPanel: NSWindow {
         window = panel
         panel.delegate = self
         layout.onToggle = { [weak self] in self?.applyPlaylistHeight() }
+        layout.onTracksChanged = { [weak self] in self?.playlistContentChanged() }
         adjusting = true
         panel.setContentSize(NSSize(width: PlayerLayout.width, height: height))
         panel.center()
@@ -91,12 +99,14 @@ private final class PlayerPanel: NSWindow {
     }
     private func disableZoom(_ window: NSWindow) {
         window.standardWindowButton(.zoomButton)?.isEnabled = false
+        window.standardWindowButton(.closeButton)?.toolTip = PlayerShortcut.close.hint("Quit Soundlane")
+        window.standardWindowButton(.miniaturizeButton)?.toolTip = PlayerShortcut.minimize.hint("Minimize")
     }
     private func availableHeight(_ window: NSWindow) -> CGFloat {
         (window.screen ?? NSScreen.main)?.visibleFrame.height ?? 720
     }
     private func setConstraints(_ window: NSWindow) {
-        let bounds = PlayerLayout.heightBounds(expanded: layout.expanded, available: availableHeight(window))
+        let bounds = PlayerLayout.heightBounds(expanded: layout.expanded, available: availableHeight(window), trackCount: player.visibleTracks.count)
         // These are frame dimensions; the full-size content fills the frame.
         // Set max first to permit expansion from the collapsed size.
         window.minSize = NSSize(width: PlayerLayout.width, height: PlayerLayout.compactHeight)
@@ -108,10 +118,9 @@ private final class PlayerPanel: NSWindow {
         guard let window else { return }
         adjusting = true
         defer { adjusting = false }
-        if !layout.expanded { preferredHeight = window.frame.height }
         let screen = (window.screen ?? NSScreen.main)?.visibleFrame
         let available = screen.map { max(PlayerLayout.minimumExpandedHeight, window.frame.maxY - $0.minY) } ?? availableHeight(window)
-        let height = layout.expanded ? PlayerLayout.restoredHeight(preferredHeight, available: available) : PlayerLayout.compactHeight
+        let height = layout.expanded ? PlayerLayout.playlistHeight(trackCount: player.visibleTracks.count, manualHeight: preferredHeight, available: available) : PlayerLayout.compactHeight
         let oldFrame = window.frame
         window.minSize = NSSize(width: PlayerLayout.width, height: PlayerLayout.compactHeight)
         window.maxSize = NSSize(width: PlayerLayout.width, height: PlayerLayout.maximumExpandedHeight)
@@ -120,21 +129,34 @@ private final class PlayerPanel: NSWindow {
         window.setFrame(target, display: true, animate: false)
         setConstraints(window)
     }
+    private func playlistContentChanged() {
+        guard !player.importing else { return }
+        let count = player.visibleTracks.count
+        guard count != lastTrackCount else { return }
+        lastTrackCount = count
+        // Fit the new list; a deliberate drag can set a new manual height.
+        preferredHeight = nil
+        if layout.expanded { applyPlaylistHeight() }
+    }
     func windowShouldZoom(_ window: NSWindow, toFrame newFrame: NSRect) -> Bool { false }
     func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
         guard sender === window else { return frameSize }
-        return PlayerLayout.constrainedSize(frameSize, expanded: layout.expanded, available: availableHeight(sender))
+        return PlayerLayout.constrainedSize(frameSize, expanded: layout.expanded, available: availableHeight(sender), trackCount: player.visibleTracks.count)
     }
     func windowDidResize(_ notification: Notification) {
         guard let panel = notification.object as? NSWindow, panel === window, !adjusting else { return }
         adjusting = true
         defer { adjusting = false }
-        let size = PlayerLayout.constrainedSize(panel.frame.size, expanded: layout.expanded, available: availableHeight(panel))
+        let size = PlayerLayout.constrainedSize(panel.frame.size, expanded: layout.expanded, available: availableHeight(panel), trackCount: player.visibleTracks.count)
         if panel.frame.size != size {
             panel.setFrame(PlayerLayout.resizedFrame(panel.frame, width: size.width, height: size.height), display: true)
         }
-        if layout.expanded { preferredHeight = size.height }
+        if layout.expanded && panel.inLiveResize { preferredHeight = size.height }
         disableZoom(panel)
+    }
+    func windowDidEndLiveResize(_ notification: Notification) {
+        guard let panel = notification.object as? NSWindow, panel === window, layout.expanded, !adjusting else { return }
+        preferredHeight = panel.frame.height
     }
     func windowDidBecomeKey(_ notification: Notification) {
         if let panel = notification.object as? NSWindow, panel === window { disableZoom(panel) }
@@ -144,10 +166,16 @@ private final class PlayerPanel: NSWindow {
         adjusting = true
         defer { adjusting = false }
         setConstraints(panel)
-        let size = PlayerLayout.constrainedSize(panel.frame.size, expanded: layout.expanded, available: availableHeight(panel))
+        let size = PlayerLayout.constrainedSize(panel.frame.size, expanded: layout.expanded, available: availableHeight(panel), trackCount: player.visibleTracks.count)
         if panel.frame.size != size { panel.setFrame(PlayerLayout.resizedFrame(panel.frame, width: size.width, height: size.height), display: true) }
     }
-    func windowWillClose(_ notification: Notification) { player.save() }
+    // The main red close button (and Cmd-W on the player) quits the app.
+    // Closing a settings or About window does not quit.
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard sender === window else { return true }
+        NSApp.terminate(sender)
+        return false
+    }
 
     @objc private func showSettings() {
         if settings == nil {
@@ -170,6 +198,15 @@ private final class PlayerPanel: NSWindow {
     @objc private func previousTrack() { player.previous() }
     @objc private func toggleShuffle() { player.shuffle.toggle() }
     @objc private func cycleRepeat() { player.repeatMode = player.repeatMode.next }
+    @objc private func seekBackward() { player.seekRelative(-5) }
+    @objc private func seekForward() { player.seekRelative(5) }
+    @objc private func volumeUp() { player.adjustVolume(0.05) }
+    @objc private func volumeDown() { player.adjustVolume(-0.05) }
+    @objc private func favoriteCurrent() { player.toggleCurrentFavorite() }
+    @objc private func togglePlaylist() {
+        var transaction = Transaction(); transaction.disablesAnimations = true
+        withTransaction(transaction) { layout.toggle() }
+    }
     @objc private func selectTheme(_ sender: NSMenuItem) {
         if let raw = sender.representedObject as? String, let value = Theme(rawValue: raw) { player.theme = value }
     }
@@ -178,7 +215,11 @@ private final class PlayerPanel: NSWindow {
     }
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
-        case #selector(playPause): item.title = player.playing ? "Pause" : "Play"
+        case #selector(playPause): item.title = player.playing ? "Pause" : "Play"; return player.current != nil || !player.visibleTracks.isEmpty
+        case #selector(favoriteCurrent): return player.current != nil
+        case #selector(seekBackward), #selector(seekForward): return player.current != nil
+        case #selector(togglePlaylist): item.title = layout.expanded ? "Collapse Playlist" : "Expand Playlist"
+        case #selector(addFiles), #selector(addFolder): return !player.importing
         case #selector(toggleShuffle): item.state = player.shuffle ? .on : .off
         case #selector(cycleRepeat): item.title = "Repeat: \(player.repeatMode.rawValue.capitalized)"
         case #selector(selectTheme(_:)): item.state = (item.representedObject as? String) == player.theme.rawValue ? .on : .off
@@ -203,33 +244,48 @@ private final class PlayerPanel: NSWindow {
             menu.addItem(item)
             return item
         }
+        @discardableResult func shortcut(_ menu: NSMenu, _ title: String, _ action: Selector, _ binding: PlayerShortcut, target: AnyObject? = nil, responder: Bool = false) -> NSMenuItem {
+            var modifiers: NSEvent.ModifierFlags = []
+            if binding.modifiers.contains(.command) { modifiers.insert(.command) }
+            if binding.modifiers.contains(.shift) { modifiers.insert(.shift) }
+            if binding.modifiers.contains(.option) { modifiers.insert(.option) }
+            return add(menu, title, action, key: binding.key, modifiers: modifiers, target: target, responder: responder)
+        }
         let app = menu("Soundlane")
         add(app, "About Soundlane", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), target: NSApp)
         app.addItem(.separator())
-        add(app, "Settings…", #selector(showSettings), key: ",")
+        shortcut(app, "Settings…", #selector(showSettings), .settings)
         app.addItem(.separator())
         add(app, "Hide Soundlane", #selector(NSApplication.hide(_:)), key: "h", target: NSApp)
         add(app, "Hide Others", #selector(NSApplication.hideOtherApplications(_:)), key: "h", modifiers: [.command, .option], target: NSApp)
         add(app, "Show All", #selector(NSApplication.unhideAllApplications(_:)), target: NSApp)
         app.addItem(.separator())
-        add(app, "Quit Soundlane", #selector(NSApplication.terminate(_:)), key: "q", target: NSApp)
+        shortcut(app, "Quit Soundlane", #selector(NSApplication.terminate(_:)), .quit, target: NSApp)
         let file = menu("File")
-        add(file, "Add Files…", #selector(addFiles), key: "o")
-        add(file, "Add Folder…", #selector(addFolder), key: "o", modifiers: [.command, .shift])
+        shortcut(file, "Add Files…", #selector(addFiles), .addFiles)
+        shortcut(file, "Add Folder…", #selector(addFolder), .addFolder)
         file.addItem(.separator())
-        add(file, "Close Window", #selector(NSWindow.performClose(_:)), key: "w", responder: true)
+        shortcut(file, "Close Window", #selector(NSWindow.performClose(_:)), .close, responder: true)
         let playback = menu("Playback")
-        add(playback, "Play", #selector(playPause), key: " ", modifiers: [])
-        add(playback, "Next Track", #selector(nextTrack), key: "\u{F703}")
-        add(playback, "Previous Track", #selector(previousTrack), key: "\u{F702}")
-        add(playback, "Shuffle", #selector(toggleShuffle))
-        add(playback, "Repeat", #selector(cycleRepeat))
+        shortcut(playback, "Play", #selector(playPause), .playPause)
+        shortcut(playback, "Next Track", #selector(nextTrack), .next)
+        shortcut(playback, "Previous Track", #selector(previousTrack), .previous)
+        shortcut(playback, "Seek Back 5 Seconds", #selector(seekBackward), .backward)
+        shortcut(playback, "Seek Forward 5 Seconds", #selector(seekForward), .forward)
+        playback.addItem(.separator())
+        shortcut(playback, "Shuffle", #selector(toggleShuffle), .shuffle)
+        shortcut(playback, "Repeat", #selector(cycleRepeat), .repeatMode)
+        shortcut(playback, "Toggle Favorite", #selector(favoriteCurrent), .favorite)
+        playback.addItem(.separator())
+        shortcut(playback, "Volume Up", #selector(volumeUp), .volumeUp)
+        shortcut(playback, "Volume Down", #selector(volumeDown), .volumeDown)
         let theme = menu("Theme")
         for value in Theme.allCases { add(theme, value.name, #selector(selectTheme(_:))).representedObject = value.rawValue }
         theme.addItem(.separator())
         for value in Appearance.allCases { add(theme, value.name, #selector(selectAppearance(_:))).representedObject = value.rawValue }
         let windows = menu("Window")
-        add(windows, "Minimize", #selector(NSWindow.performMiniaturize(_:)), key: "m", responder: true)
+        shortcut(windows, "Minimize", #selector(NSWindow.performMiniaturize(_:)), .minimize, responder: true)
+        shortcut(windows, "Toggle Playlist", #selector(togglePlaylist), .playlist)
         add(windows, "Show Player", #selector(openPlayer))
         NSApp.windowsMenu = windows
         NSApp.mainMenu = bar
