@@ -6,7 +6,11 @@ A minimal native local music player for macOS. RootPrompt · `ir.rootprompt.soun
 
 ![Flat monochrome app icon](Resources/AppIcon.png)
 
-Permanent black interface, white text, native macOS window controls, collapsible playlist and six accent themes: Graphite (default), Ocean, Amethyst, Emerald, Ruby and Amber. The icon is flat black and white, with no gradient, shadow or bevel. Album art is displayed in its original colors.
+Permanent black interface, white text, native macOS window controls, collapsible playlist and six accent themes: Ocean (default for new installations), Amethyst, Emerald, Ruby, Amber and Graphite. The icon is flat black and white, with no gradient, shadow or bevel. Album art is displayed in its original colors.
+
+## v1.0.1 design corrections
+
+The main window now targets 636 × 590 points, with a 172-point album cover, a 58-point play/pause button, custom seek bar, 50-point playlist rows and six rounded color swatches in the theme panel. All themes share the same black background and neutral panels. Light and automatic appearance switches are intentionally omitted. The flat monochrome waveform icon is unchanged.
 
 ## Features
 
@@ -35,8 +39,8 @@ If your repository already exists and has commits, clone it first and copy these
 For a permanent GitHub release, tag and push a version:
 
 ```sh
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.0.1
+git push origin v1.0.1
 ```
 
 The workflow publishes a DMG and SHA-256 checksum under Releases. If you change the version, update Resources/Info.plist and the version shown in ThemeSettings first. Workflows can also be started manually in Actions.
@@ -47,7 +51,7 @@ The installer is ad-hoc signed, not Developer ID signed or notarized. A download
 
 ## Status
 
-The portable Swift tests have been run in Linux. The macOS-only UI and playback engine have not yet been compiled or run on a macOS runner by the author of this package. The first GitHub run is required to verify the complete app and installer. The artwork used in design mockups is not bundled; real track artwork is read from local music files.
+The portable Swift tests, including recursive folder discovery, have been run in Linux. The v1.0.0 GitHub run failed during Swift compilation because an array was passed to append rather than append(contentsOf:); v1.0.1 fixes that and updates the design. The macOS-only UI and playback engine have not yet been compiled or run on a macOS runner by the author of this package. The first GitHub run is required to verify the complete app and installer. The artwork used in design mockups is not bundled; real track artwork is read from local music files.
 
 ## Source layout
 

@@ -14,7 +14,7 @@ struct Track: Codable, Identifiable, Equatable {
 }
 
 @MainActor final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
-    nonisolated static let extensions: Set<String> = ["mp3", "flac", "m4a", "aac", "wav", "aiff", "aif", "aifc", "caf", "mp4", "alac"]
+    nonisolated static let extensions = AudioFiles.extensions
     @Published private(set) var tracks: [Track] = []
     @Published private(set) var current: Track?
     @Published private(set) var playing = false
@@ -23,7 +23,7 @@ struct Track: Codable, Identifiable, Equatable {
     @Published var message: String?
     @Published private(set) var importing = false
     @Published var favoritesOnly = false
-    @Published var theme: Theme = .graphite { didSet { defaults.set(theme.rawValue, forKey: "theme") } }
+    @Published var theme: Theme = .ocean { didSet { defaults.set(theme.rawValue, forKey: "theme") } }
     @Published var shuffle = false { didSet { defaults.set(shuffle, forKey: "shuffle") } }
     @Published var repeatMode: RepeatMode = .off { didSet { defaults.set(repeatMode.rawValue, forKey: "repeat") } }
     @Published var volume: Double = 0.8 { didSet { audio?.volume = Float(volume); defaults.set(volume, forKey: "volume") } }
@@ -40,7 +40,7 @@ struct Track: Codable, Identifiable, Equatable {
     var duration: Double { audio?.duration ?? current?.duration ?? 0 }
     override init() {
         super.init()
-        theme = Theme(rawValue: defaults.string(forKey: "theme") ?? "") ?? .graphite
+        theme = Theme(rawValue: defaults.string(forKey: "theme") ?? "") ?? .ocean
         shuffle = defaults.bool(forKey: "shuffle")
         repeatMode = RepeatMode(rawValue: defaults.string(forKey: "repeat") ?? "") ?? .off
         if let v = defaults.object(forKey: "volume") as? Double { volume = min(1, max(0, v)) }
@@ -82,7 +82,7 @@ struct Track: Codable, Identifiable, Equatable {
         guard !importing else { message = "An import is already in progress."; return }
         importing = true
         Task {
-            let files = await Task.detached(priority: .userInitiated) { Self.expand(urls) }.value
+            let files = await Task.detached(priority: .userInitiated) { AudioFiles.expand(urls) }.value
             var existing = Set(tracks.map(\.url)); var added = 0; var failed = 0
             for url in files where !existing.contains(url) {
                 guard let probe = try? AVAudioPlayer(contentsOf: url), probe.duration.isFinite, probe.duration > 0 else { failed += 1; continue }
@@ -100,23 +100,6 @@ struct Track: Codable, Identifiable, Equatable {
             if failed > 0 { message = "Added \(added) track(s). Could not read \(failed) audio file(s)." }
             else if files.isEmpty { message = "No supported audio files found." }
         }
-    }
-    nonisolated private static func expand(_ urls: [URL]) -> [URL] {
-        var output: [URL] = []
-        for raw in urls where raw.isFileURL {
-            let url = raw.standardizedFileURL.resolvingSymlinksInPath()
-            var directory: ObjCBool = false
-            guard FileManager.default.fileExists(atPath: url.path, isDirectory: &directory) else { continue }
-            if directory.boolValue {
-                if let iterator = FileManager.default.enumerator(at: url, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles, .skipsPackageDescendants]) {
-                    let contents = iterator.compactMap { $0 as? URL }.filter { candidate in
-                        extensions.contains(candidate.pathExtension.lowercased()) && (try? candidate.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
-                    }.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
-                    output.append(contents.map { $0.standardizedFileURL.resolvingSymlinksInPath() })
-                }
-            } else if extensions.contains(url.pathExtension.lowercased()) { output.append(url) }
-        }
-        return output
     }
     private static func string(_ metadata: [AVMetadataItem], _ identifier: AVMetadataIdentifier) async -> String? {
         guard let item = AVMetadataItem.metadataItems(from: metadata, filteredByIdentifier: identifier).first,

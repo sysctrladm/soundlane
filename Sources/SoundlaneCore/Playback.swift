@@ -1,17 +1,17 @@
 import Foundation
 
 public enum Theme: String, CaseIterable, Codable, Identifiable {
-    case graphite, ocean, amethyst, emerald, ruby, amber
+    case ocean, amethyst, emerald, ruby, amber, graphite
     public var id: String { rawValue }
     public var name: String { rawValue.capitalized }
     public var rgb: UInt32 {
         switch self {
-        case .graphite: return 0xF5F5F5
-        case .ocean: return 0x3B82F6
-        case .amethyst: return 0xA78BFA
-        case .emerald: return 0x34D399
-        case .ruby: return 0xFB606B
-        case .amber: return 0xFBBF24
+        case .graphite: return 0xADB5C1
+        case .ocean: return 0x098BEA
+        case .amethyst: return 0x985CE9
+        case .emerald: return 0x15BF75
+        case .ruby: return 0xEF4555
+        case .amber: return 0xF6A31A
         }
     }
 }

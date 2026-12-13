@@ -15,5 +15,20 @@ final class PlaybackTests: XCTestCase {
         XCTAssertEqual(Queue.time(3661), "1:01:01")
         XCTAssertEqual(Queue.time(.infinity), "0:00")
     }
-    func testThemes() { XCTAssertEqual(Theme.allCases.count, 6); XCTAssertEqual(Theme.graphite.rgb, 0xF5F5F5) }
+    func testFolderImport() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let nested = root.appendingPathComponent("nested", isDirectory: true)
+        try fm.createDirectory(at: nested, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+        let first = root.appendingPathComponent("01.MP3")
+        let second = nested.appendingPathComponent("02.flac")
+        for file in [first, second, root.appendingPathComponent("ignore.txt"), root.appendingPathComponent(".hidden.mp3")] {
+            try Data().write(to: file)
+        }
+        let actual = AudioFiles.expand([root, first])
+        XCTAssertEqual(actual, [first, second].map { $0.standardizedFileURL.resolvingSymlinksInPath() })
+        XCTAssertTrue(AudioFiles.expand([root.appendingPathComponent("missing.mp3")]).isEmpty)
+    }
+    func testThemes() { XCTAssertEqual(Theme.allCases.count, 6); XCTAssertEqual(Theme.graphite.rgb, 0xADB5C1) }
 }
