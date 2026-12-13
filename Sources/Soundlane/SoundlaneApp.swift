@@ -55,16 +55,38 @@ struct WaveMark: View {
     var color: Color = .primary
     var playing = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 15.0, paused: !playing || reduceMotion)) { timeline in
-            let time = timeline.date.timeIntervalSinceReferenceDate
-            HStack(spacing: 2.5) {
-                ForEach(Array([6.0, 11, 18, 11, 6].enumerated()), id: \.offset) { index, height in
-                    let fraction = playing && !reduceMotion ? 0.35 + 0.65 * (0.5 + 0.5 * sin(time * (6 + Double(index) * 0.7) + Double(index) * 1.8)) : 1
-                    Capsule().fill(color).frame(width: 2.5, height: CGFloat(height * fraction))
+        Group {
+            if playing && !reduceMotion {
+                TimelineView(.animation(minimumInterval: 1.0 / 15.0)) { context in
+                    WaveBars(color: color, time: context.date.timeIntervalSinceReferenceDate)
                 }
-            }.frame(height: 18)
-        }.frame(width: 22.5, height: 18).accessibilityHidden(true)
+            } else {
+                WaveBars(color: color, time: nil)
+            }
+        }
+        .frame(width: 22.5, height: 18)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct WaveBars: View {
+    let color: Color
+    let time: Double?
+
+    var body: some View {
+        HStack(spacing: 2.5) {
+            ForEach(0..<WaveAnimation.baseHeights.count, id: \.self) { index in
+                bar(index)
+            }
+        }
+        .frame(height: 18)
+    }
+
+    private func bar(_ index: Int) -> some View {
+        let height: CGFloat = CGFloat(WaveAnimation.height(at: index, time: time))
+        return Capsule().fill(color).frame(width: 2.5, height: height)
     }
 }
 

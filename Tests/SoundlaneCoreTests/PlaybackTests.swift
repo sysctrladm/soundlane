@@ -132,5 +132,19 @@ final class PlaybackTests: XCTestCase {
         XCTAssertEqual(Queue.time(-1), "0:00")
         XCTAssertEqual(Queue.time(.nan), "0:00")
     }
+    func testWaveAnimation() {
+        XCTAssertEqual(WaveAnimation.baseHeights, [6, 11, 18, 11, 6])
+        for (index, base) in WaveAnimation.baseHeights.enumerated() {
+            XCTAssertEqual(WaveAnimation.height(at: index, time: nil), base)
+            XCTAssertEqual(WaveAnimation.height(at: index, time: .infinity), base)
+            for sample in 0..<60 {
+                let height = WaveAnimation.height(at: index, time: Double(sample) / 15.0)
+                XCTAssertGreaterThanOrEqual(height, base * 0.35 - 1e-9)
+                XCTAssertLessThanOrEqual(height, base + 1e-9)
+            }
+        }
+        XCTAssertNotEqual(WaveAnimation.height(at: 2, time: 0), WaveAnimation.height(at: 2, time: 0.1))
+        XCTAssertEqual(WaveAnimation.height(at: -1, time: 0), 0)
+    }
     func testThemes() { XCTAssertEqual(Theme.allCases.count, 6); XCTAssertEqual(Theme.graphite.rgb, 0xADB5C1) }
 }

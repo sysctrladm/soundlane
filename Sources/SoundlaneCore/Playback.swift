@@ -102,3 +102,21 @@ public enum PlayerLayout {
         return constrainedSize(CGSize(width: width, height: preferred), expanded: true, available: available, trackCount: trackCount).height
     }
 }
+
+// Keep numeric animation work outside SwiftUI's result builder.
+public enum WaveAnimation {
+    public static let baseHeights: [Double] = [6, 11, 18, 11, 6]
+
+    public static func height(at index: Int, time: Double?) -> Double {
+        guard baseHeights.indices.contains(index) else { return 0 }
+        let base: Double = baseHeights[index]
+        guard let time = time, time.isFinite else { return base }
+        let phaseIndex: Double = Double(index)
+        let speed: Double = 6.0 + phaseIndex * 0.7
+        let period: Double = 2.0 * Double.pi / speed
+        let phase: Double = time.truncatingRemainder(dividingBy: period) * speed + phaseIndex * 1.8
+        let oscillation: Double = 0.5 + 0.5 * sin(phase)
+        let fraction: Double = 0.35 + 0.65 * oscillation
+        return base * fraction
+    }
+}
