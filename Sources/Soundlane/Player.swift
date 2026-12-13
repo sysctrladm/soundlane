@@ -23,7 +23,12 @@ struct Track: Codable, Identifiable, Equatable {
     @Published var message: String?
     @Published private(set) var importing = false
     @Published var favoritesOnly = false
-    @Published var appearance: Appearance = .dark { didSet { defaults.set(appearance.rawValue, forKey: "appearance") } }
+    @Published var appearance: Appearance = .dark {
+        didSet {
+            defaults.set(appearance.rawValue, forKey: "appearance")
+            appearance.applyToApplication()
+        }
+    }
     @Published var theme: Theme = .ocean { didSet { defaults.set(theme.rawValue, forKey: "theme") } }
     @Published var shuffle = false { didSet { defaults.set(shuffle, forKey: "shuffle") } }
     @Published var repeatMode: RepeatMode = .off { didSet { defaults.set(repeatMode.rawValue, forKey: "repeat") } }

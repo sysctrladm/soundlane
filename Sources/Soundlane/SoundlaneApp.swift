@@ -15,8 +15,14 @@ private struct Palette {
 }
 
 extension Appearance {
-    var colorScheme: ColorScheme? {
-        switch self { case .light: return .light; case .dark: return .dark; case .system: return nil }
+    // One AppKit override for all windows and popovers. nil restores live
+    // inheritance from macOS rather than leaving a previous SwiftUI preference.
+    @MainActor func applyToApplication() {
+        switch self {
+        case .light: NSApp.appearance = NSAppearance(named: .aqua)
+        case .dark: NSApp.appearance = NSAppearance(named: .darkAqua)
+        case .system: NSApp.appearance = nil
+        }
     }
     var symbol: String {
         switch self { case .light: return "sun.max"; case .dark: return "moon"; case .system: return "display" }
@@ -37,7 +43,6 @@ private struct PlayerWindow: NSViewRepresentable {
         private weak var configuredWindow: NSWindow?
         private var previousExpanded: Bool?
         private var pending = false
-        private let defaults = UserDefaults.standard
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
@@ -61,32 +66,39 @@ private struct PlayerWindow: NSViewRepresentable {
                 window.titleVisibility = .hidden
                 window.titlebarAppearsTransparent = true
                 window.titlebarSeparatorStyle = .none
-                // Only the native title-bar area can drag the window.
                 window.isMovableByWindowBackground = false
+                window.appearance = nil // inherit the app-wide appearance
             }
-            guard first || previousExpanded != expanded else { return }
-            let old = window.frame
-            if !first, previousExpanded == true, !expanded {
-                defaults.set(Double(old.height), forKey: "expandedHeight.v103")
+            // The player is a fixed-size utility window. Only the playlist
+            // toggle changes its height; no manual resizing, zoom or full screen.
+            if window.styleMask.contains(.resizable) { window.styleMask.remove(.resizable) }
+            var behavior = window.collectionBehavior
+            behavior.subtract([.fullScreenPrimary, .fullScreenAuxiliary, .fullScreenAllowsTiling])
+            behavior.formUnion([.fullScreenNone, .fullScreenDisallowsTiling])
+            if window.collectionBehavior != behavior { window.collectionBehavior = behavior }
+            window.standardWindowButton(.zoomButton)?.isEnabled = false
+            let size = NSSize(width: PlayerLayout.width, height: PlayerLayout.height(expanded: expanded))
+            guard first || previousExpanded != expanded else {
+                // Retain the constraints if SwiftUI updates window sizing.
+                if window.minSize != size { window.minSize = size }
+                if window.maxSize != size { window.maxSize = size }
+                return
             }
             previousExpanded = expanded
+            let old = window.frame
             let screen = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame
-            let width = first ? PlayerLayout.width : max(PlayerLayout.minimumWidth, old.width)
-            let saved = CGFloat(defaults.double(forKey: "expandedHeight.v103"))
-            let available = screen.map { max(PlayerLayout.minimumExpandedHeight, old.maxY - $0.minY) } ?? PlayerLayout.expandedHeight
-            let height = expanded ? PlayerLayout.restoredHeight(saved, available: available) : PlayerLayout.compactHeight
-            // Clear the old constraints before setting the new frame. Avoid
-            // implicit window animation fighting a SwiftUI content transition.
-            window.minSize = NSSize(width: PlayerLayout.minimumWidth, height: PlayerLayout.compactHeight)
+            // Release both old constraints before the programmatic size change.
+            window.minSize = NSSize(width: 0, height: 0)
             window.maxSize = NSSize(width: 10000, height: 10000)
-            var target = PlayerLayout.resizedFrame(old, width: width, height: height)
+            var target = PlayerLayout.resizedFrame(old, width: size.width, height: size.height)
             if first, let screen {
-                target.origin.x = max(screen.minX, min(target.minX, screen.maxX - width))
-                target.origin.y = max(screen.minY, min(target.minY, screen.maxY - height))
+                target.origin.x = max(screen.minX, min(target.minX, screen.maxX - size.width))
+                target.origin.y = max(screen.minY, min(target.minY, screen.maxY - size.height))
             }
             window.setFrame(target, display: true, animate: false)
-            window.minSize = NSSize(width: PlayerLayout.minimumWidth, height: expanded ? PlayerLayout.minimumExpandedHeight : PlayerLayout.compactHeight)
-            window.maxSize = NSSize(width: 10000, height: expanded ? 10000 : PlayerLayout.compactHeight)
+            window.minSize = size
+            window.maxSize = size
+            window.standardWindowButton(.zoomButton)?.isEnabled = false
         }
     }
 }
@@ -104,7 +116,7 @@ extension Theme { var color: Color { Color(red: Double((rgb >> 16) & 255)/255, g
     var body: some Scene {
         WindowGroup("Soundlane") {
             PlayerView(player: player)
-                .preferredColorScheme(player.appearance.colorScheme)
+                .onAppear { player.appearance.applyToApplication() }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in player.save() }
         }
         .windowStyle(.hiddenTitleBar)
@@ -128,7 +140,7 @@ extension Theme { var color: Color { Color(red: Double((rgb >> 16) & 255)/255, g
                 Picker("Appearance", selection: $player.appearance) { ForEach(Appearance.allCases) { appearance in Text(appearance.name).tag(appearance) } }
             }
         }
-        Settings { ThemeSettings(player: player).preferredColorScheme(player.appearance.colorScheme) }
+        Settings { ThemeSettings(player: player).onAppear { player.appearance.applyToApplication() } }
     }
 }
 
@@ -164,8 +176,8 @@ struct PlayerView: View {
                 playlist.frame(minHeight: 0, maxHeight: .infinity)
             }
         }
-        .frame(minWidth: PlayerLayout.minimumWidth, idealWidth: PlayerLayout.width, maxWidth: .infinity,
-               minHeight: PlayerLayout.compactHeight,
+        .frame(width: PlayerLayout.width)
+        .frame(minHeight: PlayerLayout.compactHeight,
                idealHeight: PlayerLayout.expandedHeight, maxHeight: .infinity, alignment: .top)
         .foregroundStyle(colors.foreground)
         .background(colors.background)
@@ -244,7 +256,7 @@ struct PlayerView: View {
             if player.visibleTracks.isEmpty {
                 VStack(spacing: 6) { Image(systemName: "music.note.list").font(.system(size: 21)).foregroundStyle(secondary); Text(player.favoritesOnly ? "No favorites yet" : "Your playlist is empty").font(.system(size: 12, weight: .semibold)); Text("Drop audio files or folders here").font(.system(size: 11)).foregroundStyle(secondary); Button("Add Music…") { player.choose() }.buttonStyle(.bordered).controlSize(.small) }.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                ScrollView { LazyVStack(spacing: 0) { ForEach(Array(player.visibleTracks.enumerated()), id: \.element.id) { index, track in row(index, track) } }.padding(.horizontal, 12).padding(.vertical, 0) }
+                ScrollView { LazyVStack(spacing: 0) { ForEach(Array(player.visibleTracks.enumerated()), id: \.element.id) { index, track in row(index, track) } }.padding(.horizontal, 12).padding(.top, PlayerLayout.playlistTopSpacing).padding(.bottom, 3) }
             }
         }
     }
@@ -337,7 +349,7 @@ struct ThemeSettings: View {
                 WaveMark(color: .white).frame(width: 34, height: 34).background(Color.black, in: RoundedRectangle(cornerRadius: 10)).overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(divider) }
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Soundlane").font(.system(size: 14, weight: .semibold))
-                    Text("v\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.3") · RootPrompt").font(.system(size: 12)).foregroundStyle(secondary)
+                    Text("v\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.4") · RootPrompt").font(.system(size: 12)).foregroundStyle(secondary)
                 }
                 Spacer()
             }.padding(10).background(panel, in: RoundedRectangle(cornerRadius: 12))

@@ -59,6 +59,7 @@ public enum PlayerLayout {
     public static let artworkSize: CGFloat = 112
     public static let playSize: CGFloat = 38
     public static let rowHeight: CGFloat = 34
+    public static let playlistTopSpacing: CGFloat = 8
     public static let compactHeight: CGFloat = titleHeight + nowPlayingHeight + playlistHeaderHeight + 2
     public static let expandedHeight: CGFloat = compactHeight + 1 + 5 * rowHeight + 3
     public static let minimumExpandedHeight: CGFloat = compactHeight + 101

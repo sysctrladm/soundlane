@@ -21,7 +21,7 @@ Soundlane is a native, lightweight music player focused on the files already on 
 
 <div align="center">
   <img src="docs/design-reference.png" width="760" alt="Soundlane player and theme panel design concept">
-  <p><sub>Approved visual direction (design mockup, not a screenshot of the running v1.0.3 app).</sub></p>
+  <p><sub>Approved visual direction (design mockup, not a screenshot of the running app).</sub></p>
 </div>
 
 ## Features
@@ -84,14 +84,14 @@ No Xcode, Homebrew or additional build tools are required on your Mac. Push the 
 
 ### Updating an existing repository
 
-The v1.0.3 source archive has project files at its root. Run these commands **inside your existing Soundlane Git repository**, after saving any local changes:
+The v1.0.4 source archive has project files at its root. Run these commands **inside your existing Soundlane Git repository**, after saving any local changes:
 
 ```sh
 cd ~/Downloads/Soundlane
 git pull --ff-only origin main
-unzip -o ~/Downloads/Soundlane-1.0.3-source.zip
+unzip -o ~/Downloads/Soundlane-1.0.4-source.zip
 git add .
-git commit -m "Release v1.0.3"
+git commit -m "Release v1.0.4"
 git push origin main
 ```
 
@@ -101,10 +101,16 @@ A successful build on `main` publishes the version in `Resources/Info.plist` to 
 
 The workflow requires GitHub Actions to be enabled and permission to write release contents. The native build and DMG styling are performed on GitHub; a GUI-capable Finder session on the macOS runner is needed to save the layout. If styling fails, the job stops instead of publishing an unstyled installer.
 
-## v1.0.3 changes
+## v1.0.4 changes
+
+- One app-wide appearance override; System clears the override and follows macOS.
+- 8-point gap below the playlist header.
+- Fixed-size player: window zoom, manual resizing and full screen disabled; playlist toggle still changes height.
+
+### Previous v1.0.3 improvements
 
 - 460 × 390-point default expanded player; 216-point collapsed target.
-- Stable top-anchored playlist resizing and restored expanded height.
+- Top-anchored playlist resizing.
 - Full button hit areas, separate playlist actions, activation events on macOS 15+ and seek on drag release.
 - Custom DMG background and drag-to-Applications installer.
 - Automatic versioned releases and simplified source updates.

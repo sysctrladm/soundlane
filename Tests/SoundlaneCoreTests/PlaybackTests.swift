@@ -54,5 +54,11 @@ final class PlaybackTests: XCTestCase {
         XCTAssertEqual(PlayerLayout.restoredHeight(430, available: 350), 350)
         XCTAssertEqual(PlayerLayout.restoredHeight(0, available: 600), PlayerLayout.expandedHeight)
     }
+    func testPlaylistTopSpacing() {
+        XCTAssertEqual(PlayerLayout.playlistTopSpacing, 8)
+        XCTAssertGreaterThan(PlayerLayout.playlistTopSpacing, 0)
+        XCTAssertEqual(PlayerLayout.height(expanded: false), 216)
+        XCTAssertEqual(PlayerLayout.height(expanded: true), 390)
+    }
     func testThemes() { XCTAssertEqual(Theme.allCases.count, 6); XCTAssertEqual(Theme.graphite.rgb, 0xADB5C1) }
 }
