@@ -3,14 +3,15 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    tags: ['v*']
   pull_request:
 permissions:
   contents: read
 jobs:
   build:
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 35
+    outputs:
+      version: ${{ steps.metadata.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - name: Select stable Xcode 16.4
@@ -18,9 +19,15 @@ jobs:
           sudo xcode-select -s /Applications/Xcode_16.4.app/Contents/Developer
           xcodebuild -version
           swift --version
+      - name: Read application version
+        id: metadata
+        run: |
+          version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Unit tests
         run: swift test
-      - name: Build universal app and DMG
+      - name: Build universal app and styled DMG
         run: bash scripts/build.sh
       - name: Upload installer
         uses: actions/upload-artifact@v4
@@ -31,17 +38,36 @@ jobs:
             dist/SHA256SUMS.txt
           if-no-files-found: error
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    concurrency:
+      group: soundlane-release-${{ needs.build.outputs.version }}
+      cancel-in-progress: false
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: Soundlane-macOS-Universal
-      - name: Publish GitHub release
+      - name: Publish once per application version
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release create "$GITHUB_REF_NAME" Soundlane-Universal.dmg SHA256SUMS.txt --verify-tag --generate-notes
+          VERSION: ${{ needs.build.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          sha256sum -c SHA256SUMS.txt
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists; leaving it unchanged."
+            exit 0
+          fi
+          # Never attach an installer to an old tag pointing at a different commit.
+          if gh api "repos/$GH_REPO/git/ref/tags/$tag" >/dev/null 2>&1; then
+            echo "Tag $tag already exists without a release; resolve it manually." >&2
+            exit 1
+          fi
+          gh release create "$tag" Soundlane-Universal.dmg SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --title "Soundlane $tag" --generate-notes

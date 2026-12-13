@@ -35,10 +35,21 @@ final class PlaybackTests: XCTestCase {
         for appearance in Appearance.allCases {
             XCTAssertEqual(try JSONDecoder().decode(Appearance.self, from: JSONEncoder().encode(appearance)), appearance)
         }
-        XCTAssertEqual(PlayerLayout.width, 420)
+        XCTAssertEqual(PlayerLayout.width, 460)
         XCTAssertEqual(PlayerLayout.height(expanded: true), 390)
         XCTAssertEqual(PlayerLayout.height(expanded: false), 216)
         XCTAssertLessThan(PlayerLayout.artworkSize, PlayerLayout.nowPlayingHeight)
+    }
+    func testPlaylistResizeKeepsTopAndWidth() {
+        let initial = CGRect(x: 80, y: 100, width: 460, height: 430)
+        let compact = PlayerLayout.resizedFrame(initial, width: initial.width, height: PlayerLayout.compactHeight)
+        XCTAssertEqual(compact.minX, initial.minX)
+        XCTAssertEqual(compact.maxY, initial.maxY)
+        XCTAssertEqual(compact.width, initial.width)
+        XCTAssertEqual(PlayerLayout.resizedFrame(compact, width: compact.width, height: initial.height), initial)
+        XCTAssertEqual(PlayerLayout.restoredHeight(430, available: 600), 430)
+        XCTAssertEqual(PlayerLayout.restoredHeight(430, available: 350), 350)
+        XCTAssertEqual(PlayerLayout.restoredHeight(0, available: 600), PlayerLayout.expandedHeight)
     }
     func testThemes() { XCTAssertEqual(Theme.allCases.count, 6); XCTAssertEqual(Theme.graphite.rgb, 0xADB5C1) }
 }

@@ -1,63 +1,131 @@
-# Soundlane
+<div align="center">
+  <img src="Resources/AppIcon.png" width="128" alt="Soundlane icon">
+  <h1>Soundlane</h1>
+  <p><strong>A simple, beautiful local music player for macOS.</strong></p>
+  <p>Play your music. Your files, your Mac.</p>
+  <p>
+    <a href="https://github.com/sysctrladm/soundlane/releases/latest"><img src="https://img.shields.io/github/v/release/sysctrladm/soundlane?style=flat-square&label=release" alt="Latest release"></a>
+    <a href="https://github.com/sysctrladm/soundlane/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/sysctrladm/soundlane/build.yml?branch=main&style=flat-square&label=build" alt="Build status"></a>
+    <img src="https://img.shields.io/badge/macOS-14%2B-222222?style=flat-square" alt="macOS 14 or later">
+    <img src="https://img.shields.io/badge/architecture-Universal-222222?style=flat-square" alt="Universal architecture">
+    <img src="https://img.shields.io/badge/Swift-SwiftUI-F05138?style=flat-square" alt="SwiftUI">
+  </p>
+  <p><a href="https://github.com/sysctrladm/soundlane/releases/latest"><strong>Download</strong></a> · <a href="#features">Features</a> · <a href="#installation">Installation</a> · <a href="https://github.com/sysctrladm/soundlane/issues">Report an issue</a></p>
+</div>
 
-A minimal native local music player for macOS. RootPrompt · `ir.rootprompt.soundlane`.
+---
 
-## Design
+## Overview
 
-![Flat monochrome app icon](Resources/AppIcon.png)
+Soundlane is a native, lightweight music player focused on the files already on your Mac. No streaming service, login, advertisements or third-party runtime packages. Just a compact player, a playlist and your music.
 
-Black interface by default, with optional Light and System appearance, native macOS window controls, collapsible playlist and six accent themes: Ocean (default for new installations), Amethyst, Emerald, Ruby, Amber and Graphite. The icon is flat black and white, with no gradient, shadow or bevel. Album art is displayed in its original colors.
-
-## v1.0.2 design corrections
-
-The main window targets 420 × 390 points (216 points high with the playlist collapsed), with a 112-point album cover, 38-point play/pause button, 34-point playlist rows, and a single 32-point header sharing the native traffic-light row. Existing oversized windows are reset to the compact default at launch; the expanded window can be resized. The six accent themes never tint the window background. Dark (black) is the default, Light uses neutral white, and System follows macOS appearance. The appearance choice is saved independently of the accent. The flat monochrome waveform icon is unchanged.
+<div align="center">
+  <img src="docs/design-reference.png" width="760" alt="Soundlane player and theme panel design concept">
+  <p><sub>Approved visual direction (design mockup, not a screenshot of the running v1.0.3 app).</sub></p>
+</div>
 
 ## Features
 
-- Open individual audio files or entire folders, or drag and drop them into the player.
-- Play, pause, seek, skip, shuffle, repeat one/all, volume and favorites.
-- Embedded album art, title and artist; track duration, playlist sorting and removal.
-- Remember the playlist, last track and playback position; no automatic playback on launch.
-- Local audio only, no network or analytics. Uses native AVFoundation decoding; MP3, FLAC, AAC/M4A, WAV, AIFF, ALAC and other formats supported by the OS. Unsupported or damaged files are reported, not silently converted.
-- macOS 14 or later, Intel and Apple Silicon; no third-party runtime dependencies.
+- **Native macOS:** SwiftUI, AppKit and AVFoundation; Apple Silicon and Intel in one app.
+- **Local playback:** add audio files or folders; drag and drop into the player.
+- **Playback controls:** play, pause, previous, next, seek, volume, shuffle and repeat.
+- **Album information:** embedded artwork, track title, artist and duration.
+- **Playlist:** collapse to a compact player, expand, sort, reorder, remove and filter favorites.
+- **Personalization:** six accent themes, independent Light, Dark and System appearance settings.
+- **Persistence:** restores your playlist, favorites, last track and position without automatically playing on launch.
 
-## Build with GitHub only
+## Themes
 
-1. Create an empty repository named `soundlane` at https://github.com/new (do not initialize with a README).
-2. Extract the source ZIP and open Terminal in the `Soundlane` directory. Run:
+| Ocean | Amethyst | Emerald | Ruby | Amber | Graphite |
+|:---:|:---:|:---:|:---:|:---:|:---:|
+| 🔵 | 🟣 | 🟢 | 🔴 | 🟠 | ⚪ |
+| `#098BEA` | `#985CE9` | `#15BF75` | `#EF4555` | `#F6A31A` | `#ADB5C1` |
+
+Ocean is the default accent for new installations. Dark mode always has a black background; Light is neutral white, and System follows macOS. Accent colors never tint the background. The app icon always stays flat black and white.
+
+## Installation
+
+1. Download `Soundlane-Universal.dmg` from [Releases](https://github.com/sysctrladm/soundlane/releases/latest).
+2. Open the disk image and drag **Soundlane.app** into **Applications**.
+3. Eject the disk image and launch Soundlane from Applications.
+
+> Current builds are ad-hoc signed, not Developer ID signed or notarized. macOS may block a downloaded app. Review the source and verify its checksum; do not disable Gatekeeper globally.
+
+## Requirements
+
+| | |
+|---|---|
+| Operating system | macOS 14 Sonoma or later |
+| Processor | Apple Silicon or Intel (Universal) |
+| Internet | Not required for playback |
+| Audio | MP3, FLAC, AAC/M4A, WAV, AIFF, ALAC and other OS-supported audio formats |
+| Bundle identifier | `ir.rootprompt.soundlane` |
+
+Audio decoding depends on AVFoundation; damaged or unsupported files are reported rather than converted.
+
+## Keyboard shortcuts
+
+| Shortcut | Action |
+|---|---|
+| Space | Play / pause |
+| ⌘ O | Add files |
+| ⌘ ⇧ O | Add folder |
+| ⌘ → | Next track |
+| ⌘ ← | Previous track |
+| ⌘ , | Settings |
+
+## Privacy
+
+Soundlane uses local files only. No analytics, accounts or network requests in the player. The playlist and favorites are stored in `~/Library/Application Support/Soundlane/Library.json`; appearance and playback settings use macOS preferences. Music files are not copied or deleted by playlist actions.
+
+## Build and release
+
+No Xcode, Homebrew or additional build tools are required on your Mac. Push the source to GitHub; the included workflow uses the macOS 15 runner and Xcode 16.4, runs unit tests, builds both architectures, creates and verifies a styled DMG, and uploads it as an artifact.
+
+### Updating an existing repository
+
+The v1.0.3 source archive has project files at its root. Run these commands **inside your existing Soundlane Git repository**, after saving any local changes:
 
 ```sh
-git init -b main
+cd ~/Downloads/Soundlane
+git pull --ff-only origin main
+unzip -o ~/Downloads/Soundlane-1.0.3-source.zip
 git add .
-git commit -m "Initial Soundlane release"
-git remote add origin https://github.com/sysctrladm/soundlane.git
-git push -u origin main
+git commit -m "Release v1.0.3"
+git push origin main
 ```
 
-If your repository already exists and has commits, clone it first and copy these source files into it instead. GitHub authentication is required to push. No local Xcode, Homebrew, Python, Node or other build dependencies are needed. GitHub Actions uses the macOS 15 hosted image with stable Xcode 16.4, runs tests, builds both CPU architectures, and produces a single DMG. In GitHub, open **Actions → Build Soundlane → successful run → Artifacts → Soundlane-macOS-Universal**. Extract the artifact, open the DMG and drag Soundlane into Applications.
+### Automatic releases
 
-For a permanent GitHub release, tag and push a version:
+A successful build on `main` publishes the version in `Resources/Info.plist` to GitHub Releases with the universal DMG, SHA-256 checksum and generated notes. A previously published version is left unchanged. Pull requests never publish. To publish a new version, increment `CFBundleShortVersionString` and `CFBundleVersion` in the plist before pushing. Manual workflow dispatch on `main` is also supported. No manual tag is needed.
 
-```sh
-git tag v1.0.2
-git push origin v1.0.2
+The workflow requires GitHub Actions to be enabled and permission to write release contents. The native build and DMG styling are performed on GitHub; a GUI-capable Finder session on the macOS runner is needed to save the layout. If styling fails, the job stops instead of publishing an unstyled installer.
+
+## v1.0.3 changes
+
+- 460 × 390-point default expanded player; 216-point collapsed target.
+- Stable top-anchored playlist resizing and restored expanded height.
+- Full button hit areas, separate playlist actions, activation events on macOS 15+ and seek on drag release.
+- Custom DMG background and drag-to-Applications installer.
+- Automatic versioned releases and simplified source updates.
+
+## Project structure
+
+```text
+Soundlane/
+├── .github/workflows/build.yml
+├── Resources/            # App icon, installer background, bundle metadata
+├── Sources/Soundlane/    # Native player and interface
+├── Sources/SoundlaneCore/# Queue, layout and file discovery
+├── Tests/                # Portable unit tests
+├── scripts/             # Universal build and DMG layout
+└── docs/                # Design reference
 ```
 
-The workflow publishes a DMG and SHA-256 checksum under Releases. If you change the version, update Resources/Info.plist and the version shown in ThemeSettings first. Workflows can also be started manually in Actions.
+---
 
-## Signing and verification
-
-The installer is ad-hoc signed, not Developer ID signed or notarized. A downloaded copy can be blocked by Gatekeeper. Review the source and verify the SHA-256 checksum before opening. For public distribution, configure Developer ID signing and Apple notarization; do not disable Gatekeeper globally. No Apple developer account or certificates were supplied for this initial build.
-
-## Status
-
-The prior v1.0.1 application compiled on GitHub for Apple Silicon and Intel; its packaging fix is retained. The v1.0.2 portable core tests cover appearance persistence encoding, layout constants, queue, time, themes and folder discovery. The revised macOS-only window and appearance behavior still require a GitHub build and a visual check on macOS. No mockup album art is bundled; real artwork is read from local tracks.
-
-## Source layout
-
-- `Sources/Soundlane/` — SwiftUI, AppKit and AVFoundation player
-- `Sources/SoundlaneCore/` — queue logic, themes and time formatting
-- `Tests/` — core unit tests
-- `Resources/` — flat vector icon, PNG and bundle metadata
-- `scripts/build.sh` — universal app assembly and DMG packaging
-- `.github/workflows/build.yml` — build, test, artifacts and tagged releases
+<div align="center">
+  <p>Developed by <a href="https://github.com/sysctrladm">RootPrompt</a>.</p>
+  <p><a href="https://github.com/sysctrladm/portlane">Portlane</a> · <strong>Soundlane</strong></p>
+  <p><sub>Designed for your Mac.</sub></p>
+</div>
