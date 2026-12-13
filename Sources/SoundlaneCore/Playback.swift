@@ -39,3 +39,24 @@ public enum Queue {
         return n >= 3600 ? String(format: "%d:%02d:%02d", n/3600, n/60%60, n%60) : String(format: "%d:%02d", n/60, n%60)
     }
 }
+
+
+public enum Appearance: String, CaseIterable, Codable, Identifiable {
+    case light, dark, system
+    public var id: String { rawValue }
+    public var name: String { rawValue.capitalized }
+}
+
+public enum PlayerLayout {
+    public static let width: CGFloat = 420
+    public static let minimumWidth: CGFloat = 400
+    public static let titleHeight: CGFloat = 32
+    public static let nowPlayingHeight: CGFloat = 148
+    public static let playlistHeaderHeight: CGFloat = 34
+    public static let artworkSize: CGFloat = 112
+    public static let playSize: CGFloat = 38
+    public static let rowHeight: CGFloat = 34
+    public static let compactHeight: CGFloat = titleHeight + nowPlayingHeight + playlistHeaderHeight + 2
+    public static let expandedHeight: CGFloat = compactHeight + 1 + 5 * rowHeight + 3
+    public static func height(expanded: Bool) -> CGFloat { expanded ? expandedHeight : compactHeight }
+}

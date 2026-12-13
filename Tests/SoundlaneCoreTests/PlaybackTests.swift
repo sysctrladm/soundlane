@@ -30,5 +30,15 @@ final class PlaybackTests: XCTestCase {
         XCTAssertEqual(actual, [first, second].map { $0.standardizedFileURL.resolvingSymlinksInPath() })
         XCTAssertTrue(AudioFiles.expand([root.appendingPathComponent("missing.mp3")]).isEmpty)
     }
+    func testAppearanceAndCompactLayout() throws {
+        XCTAssertEqual(Appearance.allCases.map(\.rawValue), ["light", "dark", "system"])
+        for appearance in Appearance.allCases {
+            XCTAssertEqual(try JSONDecoder().decode(Appearance.self, from: JSONEncoder().encode(appearance)), appearance)
+        }
+        XCTAssertEqual(PlayerLayout.width, 420)
+        XCTAssertEqual(PlayerLayout.height(expanded: true), 390)
+        XCTAssertEqual(PlayerLayout.height(expanded: false), 216)
+        XCTAssertLessThan(PlayerLayout.artworkSize, PlayerLayout.nowPlayingHeight)
+    }
     func testThemes() { XCTAssertEqual(Theme.allCases.count, 6); XCTAssertEqual(Theme.graphite.rgb, 0xADB5C1) }
 }

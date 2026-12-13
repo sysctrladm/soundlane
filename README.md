@@ -6,11 +6,11 @@ A minimal native local music player for macOS. RootPrompt · `ir.rootprompt.soun
 
 ![Flat monochrome app icon](Resources/AppIcon.png)
 
-Permanent black interface, white text, native macOS window controls, collapsible playlist and six accent themes: Ocean (default for new installations), Amethyst, Emerald, Ruby, Amber and Graphite. The icon is flat black and white, with no gradient, shadow or bevel. Album art is displayed in its original colors.
+Black interface by default, with optional Light and System appearance, native macOS window controls, collapsible playlist and six accent themes: Ocean (default for new installations), Amethyst, Emerald, Ruby, Amber and Graphite. The icon is flat black and white, with no gradient, shadow or bevel. Album art is displayed in its original colors.
 
-## v1.0.1 design corrections
+## v1.0.2 design corrections
 
-The main window now targets 636 × 590 points, with a 172-point album cover, a 58-point play/pause button, custom seek bar, 50-point playlist rows and six rounded color swatches in the theme panel. All themes share the same black background and neutral panels. Light and automatic appearance switches are intentionally omitted. The flat monochrome waveform icon is unchanged.
+The main window targets 420 × 390 points (216 points high with the playlist collapsed), with a 112-point album cover, 38-point play/pause button, 34-point playlist rows, and a single 32-point header sharing the native traffic-light row. Existing oversized windows are reset to the compact default at launch; the expanded window can be resized. The six accent themes never tint the window background. Dark (black) is the default, Light uses neutral white, and System follows macOS appearance. The appearance choice is saved independently of the accent. The flat monochrome waveform icon is unchanged.
 
 ## Features
 
@@ -39,8 +39,8 @@ If your repository already exists and has commits, clone it first and copy these
 For a permanent GitHub release, tag and push a version:
 
 ```sh
-git tag v1.0.1
-git push origin v1.0.1
+git tag v1.0.2
+git push origin v1.0.2
 ```
 
 The workflow publishes a DMG and SHA-256 checksum under Releases. If you change the version, update Resources/Info.plist and the version shown in ThemeSettings first. Workflows can also be started manually in Actions.
@@ -51,7 +51,7 @@ The installer is ad-hoc signed, not Developer ID signed or notarized. A download
 
 ## Status
 
-The portable Swift tests, including recursive folder discovery, have been run in Linux. The v1.0.0 GitHub run failed during Swift compilation because an array was passed to append rather than append(contentsOf:); v1.0.1 fixes that and updates the design. The macOS-only UI and playback engine have not yet been compiled or run on a macOS runner by the author of this package. The first GitHub run is required to verify the complete app and installer. The artwork used in design mockups is not bundled; real track artwork is read from local music files.
+The prior v1.0.1 application compiled on GitHub for Apple Silicon and Intel; its packaging fix is retained. The v1.0.2 portable core tests cover appearance persistence encoding, layout constants, queue, time, themes and folder discovery. The revised macOS-only window and appearance behavior still require a GitHub build and a visual check on macOS. No mockup album art is bundled; real artwork is read from local tracks.
 
 ## Source layout
 
