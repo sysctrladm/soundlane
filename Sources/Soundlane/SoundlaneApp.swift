@@ -53,13 +53,24 @@ struct BrandMark: View {
 
 struct WaveMark: View {
     var color: Color = .primary
+    var playing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
-        HStack(spacing: 2.5) { ForEach(Array([6.0, 11, 18, 11, 6].enumerated()), id: \.offset) { _, height in Capsule().fill(color).frame(width: 2.5, height: height) } }
-        .accessibilityHidden(true)
+        TimelineView(.animation(minimumInterval: 1.0 / 15.0, paused: !playing || reduceMotion)) { timeline in
+            let time = timeline.date.timeIntervalSinceReferenceDate
+            HStack(spacing: 2.5) {
+                ForEach(Array([6.0, 11, 18, 11, 6].enumerated()), id: \.offset) { index, height in
+                    let fraction = playing && !reduceMotion ? 0.35 + 0.65 * (0.5 + 0.5 * sin(time * (6 + Double(index) * 0.7) + Double(index) * 1.8)) : 1
+                    Capsule().fill(color).frame(width: 2.5, height: CGFloat(height * fraction))
+                }
+            }.frame(height: 18)
+        }.frame(width: 22.5, height: 18).accessibilityHidden(true)
     }
 }
 
 struct PlayerView: View {
+    @EnvironmentObject private var shortcuts: ShortcutStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var player: Player
     @Environment(\.colorScheme) private var scheme
     private var colors: Palette { Palette(scheme: scheme) }
@@ -103,7 +114,7 @@ struct PlayerView: View {
     private var titlebar: some View {
         ZStack {
             HStack(spacing: 5) { BrandMark(color: colors.foreground).frame(width: 19, height: 13); Text("Soundlane").font(.system(size: 13, weight: .semibold)) }
-            HStack { Spacer(); Button { showThemes.toggle() } label: { Image(systemName: "ellipsis").font(.system(size: 13, weight: .semibold)).frame(width: 34, height: 30).contentShape(Rectangle()) }.buttonStyle(.plain).help(PlayerShortcut.settings.hint("Themes and settings")).popover(isPresented: $showThemes, arrowEdge: .bottom) { ThemeSettings(player: player) } }
+            HStack { Spacer(); Button { showThemes.toggle() } label: { Image(systemName: "ellipsis").font(.system(size: 13, weight: .semibold)).frame(width: 34, height: 30).contentShape(Rectangle()) }.buttonStyle(.plain).help(shortcuts.hint(.settings, "Themes and settings")).popover(isPresented: $showThemes, arrowEdge: .bottom) { ThemeSettings(player: player).environmentObject(shortcuts) } }
         }.padding(.horizontal, 9).frame(height: PlayerLayout.titleHeight).background(panel)
     }
     private var nowPlaying: some View {
@@ -124,7 +135,7 @@ struct PlayerView: View {
                             .font(.system(size: 16, weight: .medium))
                             .foregroundStyle(player.current.map { player.favorites.contains($0.url) } == true ? accent : colors.foreground)
                             .frame(width: 28, height: 25).contentShape(Rectangle())
-                    }.buttonStyle(.plain).disabled(player.current == nil).help(PlayerShortcut.favorite.hint("Toggle favorite"))
+                    }.buttonStyle(.plain).disabled(player.current == nil).help(shortcuts.hint(.favorite, "Toggle favorite"))
                 }
                 HStack(spacing: 6) {
                     Text(Queue.time(player.elapsed)).frame(minWidth: 25, alignment: .leading)
@@ -137,8 +148,8 @@ struct PlayerView: View {
                     transport("backward.end.fill", "Previous track", shortcut: .previous) { player.previous() }
                     Spacer(minLength: 3)
                     Button { player.toggle() } label: {
-                        Image(systemName: player.playing ? "pause.fill" : "play.fill").font(.system(size: 17, weight: .semibold)).foregroundStyle([Theme.amber, .graphite, .emerald].contains(player.theme) ? Color.black : Color.white).frame(width: PlayerLayout.playSize, height: PlayerLayout.playSize).background(accent, in: Circle()).contentShape(Rectangle())
-                    }.buttonStyle(.plain).disabled(player.current == nil && player.visibleTracks.isEmpty).accessibilityLabel(player.playing ? "Pause" : "Play").help(PlayerShortcut.playPause.hint(player.playing ? "Pause" : "Play"))
+                        Image(systemName: player.playing ? "pause.fill" : "play.fill").contentTransition(reduceMotion ? .identity : .symbolEffect(.replace)).animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: player.playing).font(.system(size: 17, weight: .semibold)).foregroundStyle([Theme.amber, .graphite, .emerald].contains(player.theme) ? Color.black : Color.white).frame(width: PlayerLayout.playSize, height: PlayerLayout.playSize).background(accent, in: Circle()).contentShape(Rectangle())
+                    }.buttonStyle(.plain).disabled(player.current == nil && player.visibleTracks.isEmpty).accessibilityLabel(player.playing ? "Pause" : "Play").help(shortcuts.hint(.playPause, player.playing ? "Pause" : "Play"))
                     Spacer(minLength: 3)
                     transport("forward.end.fill", "Next track", shortcut: .next) { player.next() }
                     Spacer(minLength: 3)
@@ -148,7 +159,7 @@ struct PlayerView: View {
         }.padding(.horizontal, 21).frame(height: PlayerLayout.nowPlayingHeight).frame(maxWidth: .infinity)
     }
     private func transport(_ symbol: String, _ label: String, shortcut: PlayerShortcut, active: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Image(systemName: symbol).font(.system(size: 15, weight: .medium)).foregroundStyle(active ? accent : colors.foreground).frame(width: 32, height: 34).contentShape(Rectangle()) }.buttonStyle(.plain).help(shortcut.hint(label)).accessibilityLabel(label)
+        Button(action: action) { Image(systemName: symbol).font(.system(size: 15, weight: .medium)).foregroundStyle(active ? accent : colors.foreground).frame(width: 32, height: 34).contentShape(Rectangle()) }.buttonStyle(.plain).help(shortcuts.hint(shortcut, label)).accessibilityLabel(label)
     }
     private var playlistHeader: some View {
         HStack(spacing: 6) {
@@ -157,17 +168,17 @@ struct PlayerView: View {
             Text("(\(player.visibleTracks.count))").foregroundStyle(secondary)
             if player.importing { ProgressView().controlSize(.small) }
             Spacer()
-            Menu { Button("Add Files…") { player.choose() }; Button("Add Folder…") { player.choose(folder: true) } } label: { Label("Add", systemImage: "plus").font(.system(size: 11, weight: .medium)).padding(.horizontal, 4).frame(minHeight: 24).contentShape(Rectangle()) }.fixedSize().menuStyle(.borderlessButton).menuIndicator(.hidden).padding(.horizontal, 5).padding(.vertical, 3).background(colors.button, in: RoundedRectangle(cornerRadius: 5)).help("Add files (\(PlayerShortcut.addFiles.display)) or folders (\(PlayerShortcut.addFolder.display))").disabled(player.importing)
+            Menu { Button("Add Files…") { player.choose() }; Button("Add Folder…") { player.choose(folder: true) } } label: { Label("Add", systemImage: "plus").font(.system(size: 11, weight: .medium)).padding(.horizontal, 4).frame(minHeight: 24).contentShape(Rectangle()) }.fixedSize().menuStyle(.borderlessButton).menuIndicator(.hidden).padding(.horizontal, 5).padding(.vertical, 3).background(colors.button, in: RoundedRectangle(cornerRadius: 5)).help("Add files (\(shortcuts.display(.addFiles))) or folders (\(shortcuts.display(.addFolder)))").disabled(player.importing)
             Menu { Toggle("Favorites Only", isOn: $player.favoritesOnly); Button("Sort by Title") { player.sortByTitle() }; Divider(); Button("Clear Playlist…", role: .destructive) { clearConfirm = true }.disabled(player.importing) } label: { Image(systemName: "ellipsis").frame(width: 24, height: 24).contentShape(Rectangle()) }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().padding(.horizontal, 5).padding(.vertical, 3).background(colors.button, in: RoundedRectangle(cornerRadius: 5)).help("Playlist options")
-            Button { var transaction = Transaction(); transaction.disablesAnimations = true; withTransaction(transaction) { layout.toggle() } } label: { Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.system(size: 11, weight: .semibold)).frame(width: 30, height: 30).contentShape(Rectangle()) }.buttonStyle(.plain).help(PlayerShortcut.playlist.hint(expanded ? "Collapse playlist" : "Expand playlist"))
+            Button { var transaction = Transaction(); transaction.disablesAnimations = true; withTransaction(transaction) { layout.toggle() } } label: { Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.system(size: 11, weight: .semibold)).frame(width: 30, height: 30).contentShape(Rectangle()) }.buttonStyle(.plain).help(shortcuts.hint(.playlist, expanded ? "Collapse playlist" : "Expand playlist"))
         }.font(.system(size: 12)).padding(.horizontal, 17).frame(height: PlayerLayout.playlistHeaderHeight).background(panel)
     }
     private var playlist: some View {
         Group {
             if player.visibleTracks.isEmpty {
-                VStack(spacing: 6) { Image(systemName: "music.note.list").font(.system(size: 21)).foregroundStyle(secondary); Text(player.favoritesOnly ? "No favorites yet" : "Your playlist is empty").font(.system(size: 12, weight: .semibold)); Text("Drop audio files or folders here").font(.system(size: 11)).foregroundStyle(secondary); Button("Add Music…") { player.choose() }.buttonStyle(.bordered).controlSize(.small).disabled(player.importing).help(PlayerShortcut.addFiles.hint("Add files")) }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                VStack(spacing: 6) { Image(systemName: "music.note.list").font(.system(size: 21)).foregroundStyle(secondary); Text(player.favoritesOnly ? "No favorites yet" : "Your playlist is empty").font(.system(size: 12, weight: .semibold)); Text("Drop audio files or folders here").font(.system(size: 11)).foregroundStyle(secondary); Button("Add Music…") { player.choose() }.buttonStyle(.bordered).controlSize(.small).disabled(player.importing).help(shortcuts.hint(.addFiles, "Add files")) }.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                ScrollView { LazyVStack(spacing: PlayerLayout.rowSpacing) { ForEach(Array(player.visibleTracks.enumerated()), id: \.element.id) { index, track in row(index, track) } }.padding(PlayerLayout.playlistInset) }.contentMargins(0, for: .scrollContent)
+                ScrollView { LazyVStack(spacing: PlayerLayout.rowSpacing) { ForEach(Array(player.visibleTracks.enumerated()), id: \.element.id) { index, track in row(index, track) } }.padding(.horizontal, PlayerLayout.playlistInset).padding(.top, PlayerLayout.playlistTopSpacing).padding(.bottom, PlayerLayout.playlistBottomSpacing) }.contentMargins(0, for: .scrollContent)
             }
         }
     }
@@ -176,7 +187,7 @@ struct PlayerView: View {
         return HStack(spacing: 8) {
             Button { if player.current != track { player.load(track) } else if !player.playing { player.toggle() } } label: {
                 HStack(spacing: 8) {
-            Group { if active { WaveMark(color: accent).scaleEffect(0.76) } else { Text("\(index + 1)").font(.system(size: 11).monospacedDigit()).foregroundStyle(secondary) } }.frame(width: 20)
+            Group { if active { WaveMark(color: accent, playing: player.playing).scaleEffect(0.76) } else { Text("\(index + 1)").font(.system(size: 11).monospacedDigit()).foregroundStyle(secondary) } }.frame(width: 20)
             VStack(alignment: .leading, spacing: 2) { Text(track.title).font(.system(size: 12, weight: active ? .semibold : .regular)).lineLimit(1); Text(track.artist).font(.system(size: 10)).foregroundStyle(secondary).lineLimit(1) }
             Spacer()
             Text(Queue.time(track.duration)).font(.system(size: 11).monospacedDigit()).foregroundStyle(active ? colors.foreground : secondary)
@@ -188,6 +199,7 @@ struct PlayerView: View {
 }
 
 struct SeekBar: View {
+    @EnvironmentObject private var shortcuts: ShortcutStore
     @Environment(\.colorScheme) private var scheme
     @Binding var value: Double
     let maximum: Double
@@ -213,7 +225,7 @@ struct SeekBar: View {
             })
         }
         .frame(height: 22)
-        .help("Seek 5 seconds: \(PlayerShortcut.backward.display) / \(PlayerShortcut.forward.display)")
+        .help("Seek 5 seconds: \(shortcuts.display(.backward)) / \(shortcuts.display(.forward))")
         .accessibilityRepresentation {
             Slider(value: $value, in: 0...maximum).accessibilityLabel("Playback position")
         }
@@ -221,6 +233,7 @@ struct SeekBar: View {
 }
 
 struct ThemeSettings: View {
+    @EnvironmentObject private var shortcuts: ShortcutStore
     @ObservedObject var player: Player
     @Environment(\.colorScheme) private var scheme
     private var colors: Palette { Palette(scheme: scheme) }
@@ -256,12 +269,15 @@ struct ThemeSettings: View {
                 }
             }.padding(3).background(panel, in: RoundedRectangle(cornerRadius: 8))
             Rectangle().fill(divider).frame(height: 1)
-            HStack { Image(systemName: "speaker.wave.2"); Slider(value: $player.volume, in: 0...1).tint(player.theme.color).accessibilityLabel("Volume").help("Volume: \(PlayerShortcut.volumeUp.display) / \(PlayerShortcut.volumeDown.display)") }
+            HStack { Image(systemName: "speaker.wave.2"); Slider(value: $player.volume, in: 0...1).tint(player.theme.color).accessibilityLabel("Volume").help("Volume: \(shortcuts.display(.volumeUp)) / \(shortcuts.display(.volumeDown))") }
+            Button { shortcuts.onOpenEditor?() } label: {
+                HStack { Label("Keyboard Shortcuts", systemImage: "keyboard"); Spacer(); Image(systemName: "chevron.right").font(.system(size: 10)) }.font(.system(size: 12, weight: .medium)).padding(8).contentShape(Rectangle())
+            }.buttonStyle(.plain).background(panel, in: RoundedRectangle(cornerRadius: 7)).help("Customize keyboard shortcuts")
             HStack(spacing: 12) {
                 BrandMark(color: .white).frame(width: 23, height: 18).frame(width: 34, height: 34).background(Color.black, in: RoundedRectangle(cornerRadius: 10)).overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(divider) }
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Soundlane").font(.system(size: 14, weight: .semibold))
-                    Text("v\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.6") · RootPrompt").font(.system(size: 12)).foregroundStyle(secondary)
+                    Text("v\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.7") · RootPrompt").font(.system(size: 12)).foregroundStyle(secondary)
                 }
                 Spacer()
             }.padding(10).background(panel, in: RoundedRectangle(cornerRadius: 12))

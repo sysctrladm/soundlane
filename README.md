@@ -65,6 +65,8 @@ Audio decoding depends on AVFoundation; damaged or unsupported files are reporte
 
 ## Keyboard shortcuts
 
+The following are the default shortcuts. Open **Soundlane → Keyboard Shortcuts…** or the player’s theme menu to customize any of them. Click a key combination, press the new keys, and use Escape to cancel. Duplicate shortcuts and reserved app commands are rejected. **Reset to Defaults** restores the entire default set; changes are saved automatically. Shortcuts work while Soundlane is active, not system-wide. macOS can intercept system shortcuts before Soundlane receives them.
+
 | Shortcut | Action |
 |---|---|
 | Space | Play / pause |
@@ -95,14 +97,14 @@ No Xcode, Homebrew or additional build tools are required on your Mac. Push the 
 
 ### Updating an existing repository
 
-The v1.0.6 source archive has project files at its root. Run these commands **inside your existing Soundlane Git repository**, after saving any local changes:
+The v1.0.7 source archive has project files at its root. Run these commands **inside your existing Soundlane Git repository**, after saving any local changes:
 
 ```sh
 cd ~/Downloads/Soundlane
 git pull --ff-only origin main
-unzip -o ~/Downloads/Soundlane-1.0.6-source.zip
+unzip -o ~/Downloads/Soundlane-1.0.7-source.zip
 git add .
-git commit -m "Release v1.0.6"
+git commit -m "Release v1.0.7"
 git push origin main
 ```
 
@@ -112,9 +114,13 @@ A successful build on `main` publishes the version in `Resources/Info.plist` to 
 
 The workflow requires GitHub Actions to be enabled and permission to write release contents. The native build and DMG styling are performed on GitHub; a GUI-capable Finder session on the macOS runner is needed to save the layout. If styling fails, the job stops instead of publishing an unstyled installer.
 
-## v1.0.6 changes
+## v1.0.7 changes
 
-- Equal 8-point playlist insets, slimmer 32-point track rows and more subtle selection highlights. Short playlists fit their contents automatically; manually resize vertically if more space is desired.
+- Double the playlist bottom margin to 16 points.
+- Animated now-playing waveform and smooth play/pause symbol transitions; respects Reduce Motion. The waveform is decorative, not an audio level meter.
+- Customizable keyboard shortcuts with conflict checking, persistence, synchronized menus and hover hints, and reset to defaults.
+
+- Playlist uses 8-point top and side insets and a 16-point bottom inset, with 32-point track rows and subtle selection highlights. Short playlists fit their contents automatically; manually resize vertically if more space is desired.
 - Red close button and Command-W on the main player quit Soundlane, stopping playback and saving the exact position. Settings closes independently.
 - Shared native keyboard shortcuts and hover hints for playback, seeking, volume, playlist, favorites and settings.
 - Guard against invalid saved volume or audio positions, invalid audio duration and stale playback state after a failed automatic track transition.

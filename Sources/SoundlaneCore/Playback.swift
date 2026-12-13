@@ -62,17 +62,18 @@ public enum PlayerLayout {
     public static let playlistInset: CGFloat = 8
     public static let rowSpacing: CGFloat = 2
     public static let playlistTopSpacing: CGFloat = playlistInset
+    public static let playlistBottomSpacing: CGFloat = 2 * playlistInset
     public static let compactHeight: CGFloat = titleHeight + nowPlayingHeight + playlistHeaderHeight + 2
     public static let expandedHeight: CGFloat = 390
     public static let playlistDividerHeight: CGFloat = 1
-    public static let minimumExpandedHeight: CGFloat = compactHeight + playlistDividerHeight + 2 * playlistInset + rowHeight
+    public static let minimumExpandedHeight: CGFloat = compactHeight + playlistDividerHeight + playlistTopSpacing + playlistBottomSpacing + rowHeight
     public static let emptyMinimumHeight: CGFloat = compactHeight + 101
     public static let automaticVisibleRows = 5
-    // Keep both outer insets visible when the playlist fits without scrolling.
+    // Include the larger bottom inset in the fitted height, even for a single row.
     public static func automaticHeight(trackCount: Int) -> CGFloat {
         guard trackCount > 0 else { return expandedHeight }
         let rows = CGFloat(min(trackCount, automaticVisibleRows))
-        return compactHeight + playlistDividerHeight + 2 * playlistInset + rows * rowHeight + (rows - 1) * rowSpacing
+        return compactHeight + playlistDividerHeight + playlistTopSpacing + playlistBottomSpacing + rows * rowHeight + (rows - 1) * rowSpacing
     }
     public static let maximumExpandedHeight: CGFloat = 720
     public static func height(expanded: Bool) -> CGFloat { expanded ? expandedHeight : compactHeight }
@@ -97,7 +98,7 @@ public enum PlayerLayout {
         return constrainedSize(CGSize(width: width, height: preferred), expanded: true, available: available).height
     }
     public static func playlistHeight(trackCount: Int, manualHeight: CGFloat?, available: CGFloat) -> CGFloat {
-        let preferred = manualHeight.flatMap { $0.isFinite && $0 >= minimumExpandedHeight ? $0 : nil } ?? automaticHeight(trackCount: trackCount)
+        let preferred = manualHeight.flatMap { $0.isFinite && $0 >= compactHeight ? $0 : nil } ?? automaticHeight(trackCount: trackCount)
         return constrainedSize(CGSize(width: width, height: preferred), expanded: true, available: available, trackCount: trackCount).height
     }
 }

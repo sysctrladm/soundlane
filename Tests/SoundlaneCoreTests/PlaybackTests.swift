@@ -71,20 +71,22 @@ final class PlaybackTests: XCTestCase {
     func testPlaylistInsetsAndHighlight() {
         XCTAssertEqual(PlayerLayout.playlistInset, 8)
         XCTAssertEqual(PlayerLayout.playlistTopSpacing, PlayerLayout.playlistInset)
+        XCTAssertEqual(PlayerLayout.playlistBottomSpacing, 16)
         XCTAssertEqual(PlayerLayout.rowHeight, 32)
         XCTAssertEqual(PlayerLayout.rowSpacing, 2)
         XCTAssertEqual(PlayerLayout.expandedHeight, 390)
     }
     func testAutomaticPlaylistHeight() {
-        XCTAssertEqual(PlayerLayout.automaticHeight(trackCount: 1), 265)
-        XCTAssertEqual(PlayerLayout.automaticHeight(trackCount: 2), 299)
-        XCTAssertEqual(PlayerLayout.automaticHeight(trackCount: 5), 401)
-        XCTAssertEqual(PlayerLayout.automaticHeight(trackCount: 100), 401)
+        XCTAssertEqual(PlayerLayout.automaticHeight(trackCount: 1), 273)
+        XCTAssertEqual(PlayerLayout.automaticHeight(trackCount: 2), 307)
+        XCTAssertEqual(PlayerLayout.automaticHeight(trackCount: 5), 409)
+        XCTAssertEqual(PlayerLayout.automaticHeight(trackCount: 100), 409)
         XCTAssertEqual(PlayerLayout.automaticHeight(trackCount: 0), 390)
         let content = PlayerLayout.automaticHeight(trackCount: 1) - PlayerLayout.compactHeight - PlayerLayout.playlistDividerHeight - PlayerLayout.rowHeight
-        XCTAssertEqual(content, 2 * PlayerLayout.playlistInset)
-        XCTAssertEqual(PlayerLayout.playlistHeight(trackCount: 1, manualHeight: nil, available: 800), 265)
+        XCTAssertEqual(content, PlayerLayout.playlistTopSpacing + PlayerLayout.playlistBottomSpacing)
+        XCTAssertEqual(PlayerLayout.playlistHeight(trackCount: 1, manualHeight: nil, available: 800), 273)
         XCTAssertEqual(PlayerLayout.playlistHeight(trackCount: 1, manualHeight: 450, available: 800), 450)
+        XCTAssertEqual(PlayerLayout.playlistHeight(trackCount: 1, manualHeight: 265, available: 800), 273)
         XCTAssertEqual(PlayerLayout.playlistHeight(trackCount: 100, manualHeight: nil, available: 350), 350)
         XCTAssertEqual(PlayerLayout.playlistHeight(trackCount: 0, manualHeight: 265, available: 800), 317)
     }
@@ -97,6 +99,33 @@ final class PlaybackTests: XCTestCase {
         XCTAssertEqual(PlayerShortcut.backward.display, "⌥←")
         XCTAssertEqual(PlayerShortcut.close.display, "⌘W")
         XCTAssertEqual(PlayerShortcut.playlist.display, "⌘L")
+    }
+    func testCustomShortcutAssignmentAndReset() throws {
+        var configuration = ShortcutConfiguration()
+        let custom = ShortcutBinding(key: "P", modifiers: [.control, .shift])
+        XCTAssertTrue(configuration.isValid)
+        XCTAssertTrue(configuration.assign(custom, to: .playPause))
+        XCTAssertEqual(configuration.binding(for: .playPause).display, "⌃⇧P")
+        XCTAssertEqual(configuration.binding(for: .next), PlayerShortcut.next.defaultBinding)
+        let encoded = try JSONEncoder().encode(configuration)
+        var restored = try JSONDecoder().decode(ShortcutConfiguration.self, from: encoded)
+        XCTAssertTrue(restored.isValid)
+        XCTAssertEqual(restored, configuration)
+        restored.reset()
+        XCTAssertEqual(restored, ShortcutConfiguration())
+        XCTAssertEqual(restored.binding(for: .playPause).display, "Space")
+    }
+    func testShortcutConflictAndReservedKeys() {
+        var configuration = ShortcutConfiguration()
+        XCTAssertFalse(configuration.assign(PlayerShortcut.quit.defaultBinding, to: .playPause))
+        XCTAssertFalse(configuration.assign(ShortcutBinding(key: "h", modifiers: [.command]), to: .playPause))
+        XCTAssertFalse(configuration.assign(ShortcutBinding(key: "a", modifiers: []), to: .playPause))
+        XCTAssertFalse(configuration.assign(ShortcutBinding(key: "", modifiers: [.command]), to: .playPause))
+        XCTAssertEqual(configuration, ShortcutConfiguration())
+        XCTAssertTrue(configuration.assign(ShortcutBinding(key: "p", modifiers: [.command]), to: .playPause))
+        XCTAssertFalse(configuration.assign(ShortcutBinding(key: "P", modifiers: [.command]), to: .next))
+        XCTAssertTrue(configuration.assign(PlayerShortcut.playPause.defaultBinding, to: .playPause))
+        XCTAssertEqual(configuration, ShortcutConfiguration())
     }
     func testLongTimeFormatting() {
         XCTAssertEqual(Queue.time(3600 * 3_000_000_000.0), "3000000000:00:00")

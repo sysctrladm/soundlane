@@ -33,6 +33,9 @@ private final class PlayerPanel: NSWindow {
 
 @MainActor final class SoundlaneController: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemValidation {
     private let player = Player()
+    private let shortcuts = ShortcutStore()
+    private var shortcutItems: [PlayerShortcut: NSMenuItem] = [:]
+    private var shortcutWindow: NSWindow?
     private let layout = WindowLayoutState()
     private var window: PlayerPanel?
     private var settings: NSWindow?
@@ -50,6 +53,8 @@ private final class PlayerPanel: NSWindow {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         player.appearance.applyToApplication()
+        shortcuts.onChange = { [weak self] in self?.refreshShortcutMenus() }
+        shortcuts.onOpenEditor = { [weak self] in self?.showShortcuts() }
         installMenus()
         openPlayer()
         NSApp.activate(ignoringOtherApps: true)
@@ -81,7 +86,7 @@ private final class PlayerPanel: NSWindow {
         panel.isRestorable = false
         panel.collectionBehavior = [.fullScreenNone, .fullScreenDisallowsTiling]
         panel.appearance = nil
-        let host = NSHostingView(rootView: PlayerView(player: player, layout: layout))
+        let host = NSHostingView(rootView: PlayerView(player: player, layout: layout).environmentObject(shortcuts))
         // Otherwise NSHostingView can rewrite contentMinSize/contentMaxSize.
         host.sizingOptions = []
         panel.contentView = host
@@ -99,8 +104,8 @@ private final class PlayerPanel: NSWindow {
     }
     private func disableZoom(_ window: NSWindow) {
         window.standardWindowButton(.zoomButton)?.isEnabled = false
-        window.standardWindowButton(.closeButton)?.toolTip = PlayerShortcut.close.hint("Quit Soundlane")
-        window.standardWindowButton(.miniaturizeButton)?.toolTip = PlayerShortcut.minimize.hint("Minimize")
+        window.standardWindowButton(.closeButton)?.toolTip = shortcuts.hint(.close, "Quit Soundlane")
+        window.standardWindowButton(.miniaturizeButton)?.toolTip = shortcuts.hint(.minimize, "Minimize")
     }
     private func availableHeight(_ window: NSWindow) -> CGFloat {
         (window.screen ?? NSScreen.main)?.visibleFrame.height ?? 720
@@ -179,7 +184,7 @@ private final class PlayerPanel: NSWindow {
 
     @objc private func showSettings() {
         if settings == nil {
-            let host = NSHostingView(rootView: ThemeSettings(player: player))
+            let host = NSHostingView(rootView: ThemeSettings(player: player).environmentObject(shortcuts))
             let size = host.fittingSize
             let panel = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .closable], backing: .buffered, defer: false)
             panel.title = "Soundlane Settings"
@@ -190,6 +195,27 @@ private final class PlayerPanel: NSWindow {
             settings = panel
         }
         settings?.makeKeyAndOrderFront(nil)
+    }
+    @objc private func showShortcuts() {
+        if shortcutWindow == nil {
+            let host = NSHostingView(rootView: ShortcutSettings(onDone: { [weak self] in self?.shortcutWindow?.performClose(nil) }).environmentObject(shortcuts))
+            let panel = NSWindow(contentRect: NSRect(origin: .zero, size: host.fittingSize), styleMask: [.titled, .closable], backing: .buffered, defer: false)
+            panel.title = "Soundlane Keyboard Shortcuts"
+            panel.isReleasedWhenClosed = false
+            panel.isRestorable = false
+            panel.contentView = host
+            panel.center()
+            shortcutWindow = panel
+        }
+        shortcutWindow?.makeKeyAndOrderFront(nil)
+    }
+    private func refreshShortcutMenus() {
+        for (action, item) in shortcutItems {
+            let binding = shortcuts.binding(action)
+            item.keyEquivalent = binding.key
+            item.keyEquivalentModifierMask = binding.appKitModifiers
+        }
+        if let window { disableZoom(window) }
     }
     @objc private func addFiles() { player.choose() }
     @objc private func addFolder() { player.choose(folder: true) }
@@ -245,16 +271,16 @@ private final class PlayerPanel: NSWindow {
             return item
         }
         @discardableResult func shortcut(_ menu: NSMenu, _ title: String, _ action: Selector, _ binding: PlayerShortcut, target: AnyObject? = nil, responder: Bool = false) -> NSMenuItem {
-            var modifiers: NSEvent.ModifierFlags = []
-            if binding.modifiers.contains(.command) { modifiers.insert(.command) }
-            if binding.modifiers.contains(.shift) { modifiers.insert(.shift) }
-            if binding.modifiers.contains(.option) { modifiers.insert(.option) }
-            return add(menu, title, action, key: binding.key, modifiers: modifiers, target: target, responder: responder)
+            let value = shortcuts.binding(binding)
+            let item = add(menu, title, action, key: value.key, modifiers: value.appKitModifiers, target: target, responder: responder)
+            shortcutItems[binding] = item
+            return item
         }
         let app = menu("Soundlane")
         add(app, "About Soundlane", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), target: NSApp)
         app.addItem(.separator())
         shortcut(app, "Settings…", #selector(showSettings), .settings)
+        add(app, "Keyboard Shortcuts…", #selector(showShortcuts))
         app.addItem(.separator())
         add(app, "Hide Soundlane", #selector(NSApplication.hide(_:)), key: "h", target: NSApp)
         add(app, "Hide Others", #selector(NSApplication.hideOtherApplications(_:)), key: "h", modifiers: [.command, .option], target: NSApp)
