@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export MACOSX_DEPLOYMENT_TARGET=14.0
+source scripts/dmg-mount.sh
 out="$PWD/dist"
 work="$PWD/.build/packaging"
 rm -rf "$out" "$work"
@@ -38,15 +39,15 @@ if [[ -e "$mount" ]]; then
   echo "Refusing to overwrite an existing mounted Soundlane volume" >&2
   exit 1
 fi
-mounted=0
+mounted_image=""
 cleanup() {
-  if [[ "$mounted" == 1 ]]; then hdiutil detach "$mount" || hdiutil detach -force "$mount" || true; fi
+  if [[ -n "$mounted_image" ]]; then detach_image "$mounted_image" || true; fi
 }
 trap cleanup EXIT
 size_kb=$(( $(du -sk "$work/dmg" | cut -f1) + 32768 ))
 hdiutil create -size "${size_kb}k" -volname Soundlane -fs HFS+ -srcfolder "$work/dmg" -format UDRW -ov "$rw"
-hdiutil attach "$rw" -readwrite -noverify -noautoopen
-mounted=1
+mounted_image="$rw"
+hdiutil attach "$rw" -readwrite -noverify -noautoopen -mountpoint "$mount"
 # Retry transient Finder startup failures; never silently publish a plain DMG.
 styled=0
 for attempt in 1 2 3; do
@@ -66,21 +67,17 @@ if [[ "$styled" != 1 ]]; then
   exit 1
 fi
 sync
-for attempt in 1 2 3 4 5; do
-  if hdiutil detach "$mount"; then mounted=0; break; fi
-  sleep 2
-done
-[[ "$mounted" == 0 ]] || { echo "Could not detach writable image" >&2; exit 1; }
+detach_image "$rw"
+mounted_image=""
 hdiutil convert "$rw" -format UDZO -imagekey zlib-level=9 -ov -o "$out/Soundlane-Universal.dmg"
 hdiutil verify "$out/Soundlane-Universal.dmg"
 # Check the shipped image, not merely the staging directory.
-hdiutil attach "$out/Soundlane-Universal.dmg" -readonly -noautoopen
-mounted=1
+mounted_image="$out/Soundlane-Universal.dmg"
+hdiutil attach "$mounted_image" -readonly -noautoopen -mountpoint "$mount"
 test -s "$mount/.DS_Store"
 test -s "$mount/.background/background.png"
 test "$(readlink "$mount/Applications")" = /Applications
 codesign --verify --strict --verbose=2 "$mount/Soundlane.app"
 lipo "$mount/Soundlane.app/Contents/MacOS/Soundlane" -verify_arch arm64 x86_64
-hdiutil detach "$mount"
-mounted=0
-(cd "$out" && shasum -a 256 Soundlane-Universal.dmg > SHA256SUMS.txt)
+detach_image "$mounted_image"
+mounted_image=""

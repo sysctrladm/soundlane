@@ -1,6 +1,6 @@
 # macOS verification checklist — v1.0.8
 
-Run the GitHub workflow before installing. Verify unit tests, universal architectures, ad-hoc signature, mounted DMG contents, and checksum all pass. The workflow checks the existence of the saved Finder layout, not its visual rendering.
+Run the GitHub workflow before installing. Verify unit tests, universal architectures, ad-hoc signature, mounted DMG contents, and DMG integrity checks all pass. The workflow checks the existence of the saved Finder layout, not its visual rendering.
 
 On a Mac running macOS 14 or newer:
 
@@ -10,7 +10,7 @@ On a Mac running macOS 14 or newer:
 4. While playing, drag the seek knob and release; confirm playback seeks once. Click the bar to seek directly.
 5. Drag the bottom edge of the expanded window to approximately 500 points high. Check only the height changes; drag the side edges and corners to confirm width remains 460 points and there are no gray margins. Collapse and expand repeatedly: the top-left corner should stay fixed (unless screen bounds require adjustment), playback should continue, and the saved height should return. Collapsed height should be 216 points, with no manual resizing. Check the green button is gray/disabled, Option-clicking it and double-clicking the title bar cannot zoom, and full-screen shortcuts and system tiling cannot enlarge the player horizontally. Check the 8-point gap below the playlist header. Quit/relaunch while collapsed, then expand and confirm the previous height. Test moving to another display, minimizing and reopening via Dock. Verify a single track has 8-point top and side insets and a 16-point bottom inset (measured below the header divider) and a 32-point row height, without an unused bottom area. Import two tracks and check 2-point row gaps and the same top, side and bottom insets. Import more than five tracks and confirm scrolling; manual vertical resizing may intentionally leave extra space below short lists.
 6. Try all six accent colors and Light, Dark, System modes. Verify neutral backgrounds and saved settings; switch macOS appearance in System Settings while System is selected, without reopening Soundlane. Verify the player, title bar, settings popover and separate Settings window all follow it. Switch Dark → System while macOS is light, then Light → System while macOS is dark.
-7. Check the Release page: one release per version, DMG and SHA256SUMS.txt attached, and no duplicate version release on a rerun.
+7. Check the Release page: one release per version, only the DMG attached (in addition to GitHub-generated source archives), and no duplicate version release on a rerun.
 
 8. Hover each transport, favorite, seek, add, playlist and settings control; compare the tooltip with the menu shortcut. Test each shortcut in the README, with the player focused and after changing settings. Verify Space plays/pauses and does not also activate a focused control.
 9. Close Settings alone: playback continues. Select Quit Application and close the main window while playing: the process exits even if Settings is open. Relaunch and verify the last position is restored without autoplay. Select Continue in Background, close the player and confirm uninterrupted playback and Dock reopen (including with Settings open). Select Ask Every Time; test Cancel, Continue in Background and Quit Application. Test Escape and repeated close clicks while the sheet is open. Check the saved preference after relaunch. Command-W follows the choice on the player; Command-Q always quits (except while explicitly recording a shortcut, where keys are captured).
@@ -22,3 +22,5 @@ On a Mac running macOS 14 or newer:
 13. Open Keyboard Shortcuts in each appearance and switch accent colors from the Theme menu while the editor is visible. Verify the neutral black/white surfaces, accent highlights and buttons update immediately. Change the system appearance while System is selected. Check contrast in both modes.
 
 Portable tests cover layout arithmetic, queue logic, folder enumeration, time formatting and theme/appearance values; they cannot validate AppKit events, Finder rendering or real audio playback.
+
+Packaging regression checks: `bash scripts/test-dmg-mount.sh` simulates normal detach, busy-but-already-detached, already detached, force fallback, persistent attachment and failed inventory lookup. Real DMG verification remains required on macOS.

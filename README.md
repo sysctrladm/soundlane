@@ -49,7 +49,7 @@ Ocean is the default accent for new installations. Dark mode always has a black 
 2. Open the disk image and drag **Soundlane.app** into **Applications**.
 3. Eject the disk image and launch Soundlane from Applications.
 
-> Current builds are ad-hoc signed, not Developer ID signed or notarized. macOS may block a downloaded app. Review the source and verify its checksum; do not disable Gatekeeper globally.
+> Current builds are ad-hoc signed, not Developer ID signed or notarized. macOS may block a downloaded app. Review the source and install only from the official release page; do not disable Gatekeeper globally.
 
 ## Requirements
 
@@ -110,7 +110,7 @@ git push origin main
 
 ### Automatic releases
 
-A successful build on `main` publishes the version in `Resources/Info.plist` to GitHub Releases with the universal DMG, SHA-256 checksum and generated notes. A previously published version is left unchanged. Pull requests never publish. To publish a new version, increment `CFBundleShortVersionString` and `CFBundleVersion` in the plist before pushing. Manual workflow dispatch on `main` is also supported. No manual tag is needed.
+A successful build on `main` publishes the version in `Resources/Info.plist` to GitHub Releases with the universal DMG and generated notes. A previously published version is left unchanged. Pull requests never publish. To publish a new version, increment `CFBundleShortVersionString` and `CFBundleVersion` in the plist before pushing. Manual workflow dispatch on `main` is also supported. No manual tag is needed.
 
 The workflow requires GitHub Actions to be enabled and permission to write release contents. The native build and DMG styling are performed on GitHub; a GUI-capable Finder session on the macOS runner is needed to save the layout. If styling fails, the job stops instead of publishing an unstyled installer.
 

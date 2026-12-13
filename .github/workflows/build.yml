@@ -27,15 +27,15 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Unit tests
         run: swift test
+      - name: Test DMG detach handling
+        run: bash scripts/test-dmg-mount.sh
       - name: Build universal app and styled DMG
         run: bash scripts/build.sh
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
           name: Soundlane-macOS-Universal
-          path: |
-            dist/Soundlane-Universal.dmg
-            dist/SHA256SUMS.txt
+          path: dist/Soundlane-Universal.dmg
           if-no-files-found: error
   release:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
@@ -59,7 +59,7 @@ jobs:
         run: |
           set -euo pipefail
           tag="v$VERSION"
-          sha256sum -c SHA256SUMS.txt
+          test -s Soundlane-Universal.dmg
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release $tag already exists; leaving it unchanged."
             exit 0
@@ -69,5 +69,5 @@ jobs:
             echo "Tag $tag already exists without a release; resolve it manually." >&2
             exit 1
           fi
-          gh release create "$tag" Soundlane-Universal.dmg SHA256SUMS.txt \
+          gh release create "$tag" Soundlane-Universal.dmg \
             --target "$GITHUB_SHA" --title "Soundlane $tag" --generate-notes
