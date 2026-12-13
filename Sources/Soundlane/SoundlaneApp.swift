@@ -3,7 +3,7 @@ import AppKit
 import UniformTypeIdentifiers
 import SoundlaneCore
 
-private struct Palette {
+struct Palette {
     let scheme: ColorScheme
     var dark: Bool { scheme == .dark }
     var background: Color { dark ? .black : .white }
@@ -291,6 +291,13 @@ struct ThemeSettings: View {
                 }
             }.padding(3).background(panel, in: RoundedRectangle(cornerRadius: 8))
             Rectangle().fill(divider).frame(height: 1)
+            VStack(alignment: .leading, spacing: 7) {
+                Label("On Window Close", systemImage: "macwindow").font(.system(size: 12, weight: .semibold))
+                ForEach(CloseBehavior.allCases) { behavior in
+                    closeOption(behavior)
+                }
+            }
+            Rectangle().fill(divider).frame(height: 1)
             HStack { Image(systemName: "speaker.wave.2"); Slider(value: $player.volume, in: 0...1).tint(player.theme.color).accessibilityLabel("Volume").help("Volume: \(shortcuts.display(.volumeUp)) / \(shortcuts.display(.volumeDown))") }
             Button { shortcuts.onOpenEditor?() } label: {
                 HStack { Label("Keyboard Shortcuts", systemImage: "keyboard"); Spacer(); Image(systemName: "chevron.right").font(.system(size: 10)) }.font(.system(size: 12, weight: .medium)).padding(8).contentShape(Rectangle())
@@ -299,10 +306,27 @@ struct ThemeSettings: View {
                 BrandMark(color: .white).frame(width: 23, height: 18).frame(width: 34, height: 34).background(Color.black, in: RoundedRectangle(cornerRadius: 10)).overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(divider) }
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Soundlane").font(.system(size: 14, weight: .semibold))
-                    Text("v\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.7") · RootPrompt").font(.system(size: 12)).foregroundStyle(secondary)
+                    Text("v\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.8") · RootPrompt").font(.system(size: 12)).foregroundStyle(secondary)
                 }
                 Spacer()
             }.padding(10).background(panel, in: RoundedRectangle(cornerRadius: 12))
-        }.padding(17).frame(width: 265).foregroundStyle(colors.foreground).background(colors.background).activationClicks()
+        }.padding(17).frame(width: 290).foregroundStyle(colors.foreground).background(colors.background).activationClicks()
+    }
+    private func closeOption(_ behavior: CloseBehavior) -> some View {
+        let selected = player.closeBehavior == behavior
+        return Button { player.closeBehavior = behavior } label: {
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: selected ? "largecircle.fill.circle" : "circle")
+                    .font(.system(size: 14)).foregroundStyle(selected ? player.theme.color : secondary)
+                    .frame(width: 17, height: 18)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(behavior.title).font(.system(size: 12, weight: .medium))
+                    Text(behavior.detail).font(.system(size: 10)).foregroundStyle(secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }.padding(6).frame(maxWidth: .infinity, alignment: .leading)
+                .background(selected ? player.theme.color.opacity(0.10) : Color.clear, in: RoundedRectangle(cornerRadius: 6))
+                .contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

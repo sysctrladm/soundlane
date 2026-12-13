@@ -29,6 +29,13 @@ struct Track: Codable, Identifiable, Equatable {
             appearance.applyToApplication()
         }
     }
+    var onCloseBehaviorChange: (() -> Void)?
+    @Published var closeBehavior: CloseBehavior = .quit {
+        didSet {
+            defaults.set(closeBehavior.rawValue, forKey: "closeBehavior")
+            onCloseBehaviorChange?()
+        }
+    }
     @Published var theme: Theme = .ocean { didSet { defaults.set(theme.rawValue, forKey: "theme") } }
     @Published var shuffle = false { didSet { defaults.set(shuffle, forKey: "shuffle") } }
     @Published var repeatMode: RepeatMode = .off { didSet { defaults.set(repeatMode.rawValue, forKey: "repeat") } }
@@ -50,6 +57,7 @@ struct Track: Codable, Identifiable, Equatable {
     override init() {
         super.init()
         appearance = Appearance(rawValue: defaults.string(forKey: "appearance") ?? "") ?? .dark
+        closeBehavior = CloseBehavior.restored(defaults.string(forKey: "closeBehavior"))
         theme = Theme(rawValue: defaults.string(forKey: "theme") ?? "") ?? .ocean
         shuffle = defaults.bool(forKey: "shuffle")
         repeatMode = RepeatMode(rawValue: defaults.string(forKey: "repeat") ?? "") ?? .off

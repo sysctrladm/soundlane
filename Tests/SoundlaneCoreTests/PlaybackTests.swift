@@ -146,5 +146,17 @@ final class PlaybackTests: XCTestCase {
         XCTAssertNotEqual(WaveAnimation.height(at: 2, time: 0), WaveAnimation.height(at: 2, time: 0.1))
         XCTAssertEqual(WaveAnimation.height(at: -1, time: 0), 0)
     }
+    func testCloseBehaviorDefaultsAndPersistence() throws {
+        XCTAssertEqual(CloseBehavior.restored(nil), .quit)
+        XCTAssertEqual(CloseBehavior.restored("invalid"), .quit)
+        XCTAssertEqual(CloseBehavior.allCases.count, 3)
+        for behavior in CloseBehavior.allCases {
+            XCTAssertEqual(CloseBehavior.restored(behavior.rawValue), behavior)
+            XCTAssertFalse(behavior.title.isEmpty)
+            XCTAssertFalse(behavior.detail.isEmpty)
+            let encoded = try JSONEncoder().encode(behavior)
+            XCTAssertEqual(try JSONDecoder().decode(CloseBehavior.self, from: encoded), behavior)
+        }
+    }
     func testThemes() { XCTAssertEqual(Theme.allCases.count, 6); XCTAssertEqual(Theme.graphite.rgb, 0xADB5C1) }
 }

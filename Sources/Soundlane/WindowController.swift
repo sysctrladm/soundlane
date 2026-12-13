@@ -40,6 +40,7 @@ private final class PlayerPanel: NSWindow {
     private var window: PlayerPanel?
     private var settings: NSWindow?
     private var adjusting = false
+    private var closePromptActive = false
     private let defaults = UserDefaults.standard
     private var lastTrackCount = 0
     // A new key intentionally discards old oversized v1.0.5 window heights.
@@ -55,10 +56,15 @@ private final class PlayerPanel: NSWindow {
         player.appearance.applyToApplication()
         shortcuts.onChange = { [weak self] in self?.refreshShortcutMenus() }
         shortcuts.onOpenEditor = { [weak self] in self?.showShortcuts() }
+        player.onCloseBehaviorChange = { [weak self] in
+            guard let self, let window = self.window else { return }
+            self.disableZoom(window)
+        }
         installMenus()
         openPlayer()
         NSApp.activate(ignoringOtherApps: true)
     }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
     func applicationWillTerminate(_ notification: Notification) { player.shutdown() }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         openPlayer()
@@ -104,7 +110,7 @@ private final class PlayerPanel: NSWindow {
     }
     private func disableZoom(_ window: NSWindow) {
         window.standardWindowButton(.zoomButton)?.isEnabled = false
-        window.standardWindowButton(.closeButton)?.toolTip = shortcuts.hint(.close, "Quit Soundlane")
+        window.standardWindowButton(.closeButton)?.toolTip = shortcuts.hint(.close, player.closeBehavior.title)
         window.standardWindowButton(.miniaturizeButton)?.toolTip = shortcuts.hint(.minimize, "Minimize")
     }
     private func availableHeight(_ window: NSWindow) -> CGFloat {
@@ -174,12 +180,40 @@ private final class PlayerPanel: NSWindow {
         let size = PlayerLayout.constrainedSize(panel.frame.size, expanded: layout.expanded, available: availableHeight(panel), trackCount: player.visibleTracks.count)
         if panel.frame.size != size { panel.setFrame(PlayerLayout.resizedFrame(panel.frame, width: size.width, height: size.height), display: true) }
     }
-    // The main red close button (and Cmd-W on the player) quits the app.
-    // Closing a settings or About window does not quit.
+    // Closing the main window follows the saved preference. Auxiliary
+    // windows close independently; explicit Quit always terminates.
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         guard sender === window else { return true }
-        NSApp.terminate(sender)
+        guard !closePromptActive else { return false }
+        switch player.closeBehavior {
+        case .quit:
+            NSApp.terminate(sender)
+        case .background:
+            hidePlayer(sender)
+        case .ask:
+            closePromptActive = true
+            let alert = NSAlert()
+            alert.messageText = "Close Soundlane?"
+            alert.informativeText = "Quit the application or keep it running in the background."
+            alert.addButton(withTitle: "Continue in Background")
+            alert.addButton(withTitle: "Quit Application")
+            alert.addButton(withTitle: "Cancel")
+            alert.buttons.last?.keyEquivalent = "\u{1b}"
+            alert.beginSheetModal(for: sender) { [weak self, weak sender] response in
+                Task { @MainActor in
+                    guard let self else { return }
+                    self.closePromptActive = false
+                    guard let sender else { return }
+                    if response == .alertFirstButtonReturn { self.hidePlayer(sender) }
+                    else if response == .alertSecondButtonReturn { NSApp.terminate(sender) }
+                }
+            }
+        }
         return false
+    }
+    private func hidePlayer(_ sender: NSWindow) {
+        player.save()
+        sender.orderOut(nil)
     }
 
     @objc private func showSettings() {
@@ -198,9 +232,14 @@ private final class PlayerPanel: NSWindow {
     }
     @objc private func showShortcuts() {
         if shortcutWindow == nil {
-            let host = NSHostingView(rootView: ShortcutSettings(onDone: { [weak self] in self?.shortcutWindow?.performClose(nil) }).environmentObject(shortcuts))
+            let host = NSHostingView(rootView: ShortcutSettings(player: player, onDone: { [weak self] in self?.shortcutWindow?.performClose(nil) }).environmentObject(shortcuts))
             let panel = NSWindow(contentRect: NSRect(origin: .zero, size: host.fittingSize), styleMask: [.titled, .closable], backing: .buffered, defer: false)
             panel.title = "Soundlane Keyboard Shortcuts"
+            panel.titlebarAppearsTransparent = true
+            panel.titlebarSeparatorStyle = .none
+            panel.backgroundColor = NSColor(name: nil) { appearance in
+                appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .black : .white
+            }
             panel.isReleasedWhenClosed = false
             panel.isRestorable = false
             panel.contentView = host

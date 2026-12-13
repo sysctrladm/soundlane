@@ -82,7 +82,7 @@ The following are the default shortcuts. Open **Soundlane → Keyboard Shortcuts
 | ⌘ L | Collapse / expand playlist |
 | ⌘ , | Settings |
 | ⌘ M | Minimize |
-| ⌘ W | Close window (quits when closing the main player) |
+| ⌘ W | Close window (follows On Window Close for the main player) |
 | ⌘ Q | Quit |
 
 Hover over player controls for their shortcuts. Commands also appear in the macOS menu bar. Closing the main player stops playback and saves its last position; closing only Settings leaves the player running.
@@ -97,14 +97,14 @@ No Xcode, Homebrew or additional build tools are required on your Mac. Push the 
 
 ### Updating an existing repository
 
-The v1.0.7 source archive has project files at its root. Run these commands **inside your existing Soundlane Git repository**, after saving any local changes:
+The v1.0.8 source archive has project files at its root. Run these commands **inside your existing Soundlane Git repository**, after saving any local changes:
 
 ```sh
 cd ~/Downloads/Soundlane
 git pull --ff-only origin main
-unzip -o ~/Downloads/Soundlane-1.0.7-source.zip
+unzip -o ~/Downloads/Soundlane-1.0.8-source.zip
 git add .
-git commit -m "Release v1.0.7"
+git commit -m "Release v1.0.8"
 git push origin main
 ```
 
@@ -114,14 +114,19 @@ A successful build on `main` publishes the version in `Resources/Info.plist` to 
 
 The workflow requires GitHub Actions to be enabled and permission to write release contents. The native build and DMG styling are performed on GitHub; a GUI-capable Finder session on the macOS runner is needed to save the layout. If styling fails, the job stops instead of publishing an unstyled installer.
 
-## v1.0.7 changes
+## v1.0.8 changes
+
+- Keyboard Shortcuts uses the same neutral background, appearance and selected accent as the player.
+- **On Window Close** in Settings: Quit Application (default), Continue in Background, or Ask Every Time. The selection is saved locally. Reopen the hidden player via its Dock icon or Window → Show Player. Command-W follows the preference on the main window; Command-Q always quits. Auxiliary windows close independently. A cancelled close confirmation leaves playback untouched.
+
+### Previous v1.0.7 changes
 
 - Double the playlist bottom margin to 16 points.
 - Animated now-playing waveform and smooth play/pause symbol transitions; respects Reduce Motion. The waveform is decorative, not an audio level meter.
 - Customizable keyboard shortcuts with conflict checking, persistence, synchronized menus and hover hints, and reset to defaults.
 
 - Playlist uses 8-point top and side insets and a 16-point bottom inset, with 32-point track rows and subtle selection highlights. Short playlists fit their contents automatically; manually resize vertically if more space is desired.
-- Red close button and Command-W on the main player quit Soundlane, stopping playback and saving the exact position. Settings closes independently.
+- Red close button and Command-W on the main player quit by default (configurable in v1.0.8). Settings closes independently.
 - Shared native keyboard shortcuts and hover hints for playback, seeking, volume, playlist, favorites and settings.
 - Guard against invalid saved volume or audio positions, invalid audio duration and stale playback state after a failed automatic track transition.
 - Prevent clearing the library mid-import, cap shuffle history and remove deleted tracks from that history.

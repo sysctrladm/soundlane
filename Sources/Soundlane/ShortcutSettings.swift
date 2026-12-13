@@ -98,12 +98,16 @@ struct ShortcutSettings: View {
     @State private var recording: PlayerShortcut?
     @State private var error: String?
     @State private var confirmReset = false
+    @ObservedObject var player: Player
+    @Environment(\.colorScheme) private var scheme
+    private var colors: Palette { Palette(scheme: scheme) }
+    private var accent: Color { player.theme.color }
     let onDone: () -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Label("Keyboard Shortcuts", systemImage: "keyboard").font(.system(size: 18, weight: .semibold))
             Text("Click a shortcut, then press your new key combination. Press Esc to cancel.")
-                .font(.system(size: 12)).foregroundStyle(.secondary)
+                .font(.system(size: 12)).foregroundStyle(colors.secondary)
             ScrollView {
                 VStack(spacing: 0) {
                     ForEach(PlayerShortcut.allCases) { action in
@@ -116,23 +120,31 @@ struct ShortcutSettings: View {
                             } label: {
                                 Text(recording == action ? "Press keys…" : shortcuts.display(action))
                                     .font(.system(size: 12, weight: .medium)).frame(minWidth: 102)
-                            }.buttonStyle(.bordered).tint(recording == action ? Color.accentColor : nil)
+                                    .padding(.horizontal, 8).padding(.vertical, 5)
+                                    .foregroundStyle(recording == action ? accent : colors.foreground)
+                                    .background(accent.opacity(recording == action ? 0.20 : 0.10), in: RoundedRectangle(cornerRadius: 6))
+                                    .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(accent.opacity(recording == action ? 1 : 0.35)).allowsHitTesting(false) }
+                                    .contentShape(Rectangle())
+                            }.buttonStyle(.plain)
                                 .accessibilityLabel("Change \(action.title) shortcut")
                                 .help("Click to change \(action.title)")
                         }.padding(.vertical, 5).padding(.horizontal, 8)
-                        if action != PlayerShortcut.allCases.last { Divider().padding(.horizontal, 8) }
+                        if action != PlayerShortcut.allCases.last { Rectangle().fill(colors.divider).frame(height: 1).padding(.horizontal, 8) }
                     }
                 }.padding(.vertical, 4)
             }.frame(height: 320)
-                .background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                .background(colors.panel, in: RoundedRectangle(cornerRadius: 8))
             Text(error ?? " ").font(.system(size: 11)).foregroundStyle(.red).frame(maxWidth: .infinity, minHeight: 28, alignment: .topLeading).lineLimit(2)
             HStack {
                 Button("Reset to Defaults") { recording = nil; error = nil; confirmReset = true }
                 Spacer()
                 if recording != nil { Button("Cancel Recording") { recording = nil; error = nil } }
-                Button("Done") { recording = nil; onDone() }
+                Button("Done") { recording = nil; onDone() }.buttonStyle(.borderedProminent).tint(accent)
             }
         }.padding(18).frame(width: 380, alignment: .leading)
+            .foregroundStyle(colors.foreground)
+            .tint(accent)
+            .background(colors.background)
             .background(ShortcutCapture(recording: recording != nil, receive: handle))
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in
                 recording = nil; error = nil

@@ -1,4 +1,4 @@
-# macOS verification checklist — v1.0.7
+# macOS verification checklist — v1.0.8
 
 Run the GitHub workflow before installing. Verify unit tests, universal architectures, ad-hoc signature, mounted DMG contents, and checksum all pass. The workflow checks the existence of the saved Finder layout, not its visual rendering.
 
@@ -13,10 +13,12 @@ On a Mac running macOS 14 or newer:
 7. Check the Release page: one release per version, DMG and SHA256SUMS.txt attached, and no duplicate version release on a rerun.
 
 8. Hover each transport, favorite, seek, add, playlist and settings control; compare the tooltip with the menu shortcut. Test each shortcut in the README, with the player focused and after changing settings. Verify Space plays/pauses and does not also activate a focused control.
-9. Close Settings alone: playback continues. Close the main window while playing: the process exits even if Settings is open. Relaunch and verify the last position is restored without autoplay. Repeat using Command-W and Command-Q.
+9. Close Settings alone: playback continues. Select Quit Application and close the main window while playing: the process exits even if Settings is open. Relaunch and verify the last position is restored without autoplay. Select Continue in Background, close the player and confirm uninterrupted playback and Dock reopen (including with Settings open). Select Ask Every Time; test Cancel, Continue in Background and Quit Application. Test Escape and repeated close clicks while the sheet is open. Check the saved preference after relaunch. Command-W follows the choice on the player; Command-Q always quits (except while explicitly recording a shortcut, where keys are captured).
 10. Move the next audio file outside its original location while playing the current track, then let the current track finish. Verify playback stops and shows a useful error, not a stale playing indicator. Attempt to clear during folder import: it should be disabled until import finishes.
 
 11. While music is playing, check the active row waveform moves without changing row geometry; pause and confirm it stops. Check play/pause symbol transitions, then enable macOS Reduce Motion and confirm motion stops.
 12. Open Keyboard Shortcuts from both Settings and the application menu. Record Command-P for Play/Pause and verify the menu, hover hint, and actual playback shortcut update. Try assigning a duplicate and Command-H; confirm rejection. Cancel a recording with Escape, close the editor during recording, and reopen; verify no capture remains. Relaunch to verify persistence. Reset all shortcuts and verify Space works again. Check recording does not trigger playback, quit or other commands. Test a modified arrow and a Control combination.
+
+13. Open Keyboard Shortcuts in each appearance and switch accent colors from the Theme menu while the editor is visible. Verify the neutral black/white surfaces, accent highlights and buttons update immediately. Change the system appearance while System is selected. Check contrast in both modes.
 
 Portable tests cover layout arithmetic, queue logic, folder enumeration, time formatting and theme/appearance values; they cannot validate AppKit events, Finder rendering or real audio playback.

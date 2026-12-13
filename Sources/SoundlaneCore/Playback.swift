@@ -50,6 +50,26 @@ public enum Appearance: String, CaseIterable, Codable, Identifiable {
     public var name: String { rawValue.capitalized }
 }
 
+public enum CloseBehavior: String, CaseIterable, Codable, Identifiable {
+    case quit, background, ask
+    public var id: String { rawValue }
+    public static func restored(_ raw: String?) -> Self { raw.flatMap(Self.init(rawValue:)) ?? .quit }
+    public var title: String {
+        switch self {
+        case .quit: return "Quit Application"
+        case .background: return "Continue in Background"
+        case .ask: return "Ask Every Time"
+        }
+    }
+    public var detail: String {
+        switch self {
+        case .quit: return "Stop playback and exit Soundlane."
+        case .background: return "Close the window and keep playing music."
+        case .ask: return "Choose whether to quit or continue playing."
+        }
+    }
+}
+
 public enum PlayerLayout {
     public static let width: CGFloat = 460
     public static let minimumWidth: CGFloat = width
