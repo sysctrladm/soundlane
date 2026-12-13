@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 public enum Theme: String, CaseIterable, Codable, Identifiable {
     case ocean, amethyst, emerald, ruby, amber, graphite

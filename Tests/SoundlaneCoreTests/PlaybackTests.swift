@@ -1,4 +1,7 @@
 import XCTest
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 @testable import SoundlaneCore
 final class PlaybackTests: XCTestCase {
     func testQueueBoundaries() {
