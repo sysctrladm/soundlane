@@ -18,6 +18,7 @@ import SoundlaneCore
 // sizing policy and native window controls.
 private final class PlayerPanel: NSWindow {
     override func zoom(_ sender: Any?) { }
+    override func performZoom(_ sender: Any?) { }
     override func toggleFullScreen(_ sender: Any?) { }
 }
 
@@ -66,6 +67,9 @@ private final class PlayerPanel: NSWindow {
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
     func applicationWillTerminate(_ notification: Notification) { player.shutdown() }
+    func applicationDidBecomeActive(_ notification: Notification) {
+        if let window { disableZoom(window) }
+    }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         openPlayer()
         return true
@@ -150,6 +154,7 @@ private final class PlayerPanel: NSWindow {
         if layout.expanded { applyPlaylistHeight() }
     }
     func windowShouldZoom(_ window: NSWindow, toFrame newFrame: NSRect) -> Bool { false }
+    func windowWillUseStandardFrame(_ window: NSWindow, defaultFrame newFrame: NSRect) -> NSRect { window.frame }
     func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
         guard sender === window else { return frameSize }
         return PlayerLayout.constrainedSize(frameSize, expanded: layout.expanded, available: availableHeight(sender), trackCount: player.visibleTracks.count)
@@ -168,8 +173,15 @@ private final class PlayerPanel: NSWindow {
     func windowDidEndLiveResize(_ notification: Notification) {
         guard let panel = notification.object as? NSWindow, panel === window, layout.expanded, !adjusting else { return }
         preferredHeight = panel.frame.height
+        disableZoom(panel)
     }
     func windowDidBecomeKey(_ notification: Notification) {
+        if let panel = notification.object as? NSWindow, panel === window { disableZoom(panel) }
+    }
+    func windowDidDeminiaturize(_ notification: Notification) {
+        if let panel = notification.object as? NSWindow, panel === window { disableZoom(panel) }
+    }
+    func windowDidBecomeMain(_ notification: Notification) {
         if let panel = notification.object as? NSWindow, panel === window { disableZoom(panel) }
     }
     func windowDidChangeScreen(_ notification: Notification) {

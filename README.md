@@ -97,14 +97,14 @@ No Xcode, Homebrew or additional build tools are required on your Mac. Push the 
 
 ### Updating an existing repository
 
-The v1.0.8 source archive has project files at its root. Run these commands **inside your existing Soundlane Git repository**, after saving any local changes:
+The v1.0.9 source archive has project files at its root. Run these commands **inside your existing Soundlane Git repository**, after saving any local changes:
 
 ```sh
 cd ~/Downloads/Soundlane
 git pull --ff-only origin main
-unzip -o ~/Downloads/Soundlane-1.0.8-source.zip
+unzip -o ~/Downloads/Soundlane-1.0.9-source.zip
 git add .
-git commit -m "Release v1.0.8"
+git commit -m "Release v1.0.9"
 git push origin main
 ```
 
@@ -114,7 +114,13 @@ A successful build on `main` publishes the version in `Resources/Info.plist` to 
 
 The workflow requires GitHub Actions to be enabled and permission to write release contents. The native build and DMG styling are performed on GitHub; a GUI-capable Finder session on the macOS runner is needed to save the layout. If styling fails, the job stops instead of publishing an unstyled installer.
 
-## v1.0.8 changes
+## v1.0.9 changes
+
+- Mailane-style installer opens at a target 640 × 380-point Finder window, with 96-point icons and the existing 640 × 350-point background. Finder controls its own resize and zoom buttons.
+- Main player remains vertically resizable at a fixed 460-point width when expanded. Native zoom and full-screen actions are blocked, and the disabled zoom button is refreshed when the application or window becomes active.
+- Keep the DMG detachment reliability fix and publish only the DMG, without a checksum text file.
+
+### Previous v1.0.8 changes
 
 - Keyboard Shortcuts uses the same neutral background, appearance and selected accent as the player.
 - **On Window Close** in Settings: Quit Application, Continue in Background, or Ask Every Time (default). The selection is saved locally. Reopen the hidden player via its Dock icon or Window → Show Player. Command-W follows the preference on the main window; Command-Q always quits. Auxiliary windows close independently. A cancelled close confirmation leaves playback untouched.
