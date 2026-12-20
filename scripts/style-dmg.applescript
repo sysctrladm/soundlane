@@ -4,9 +4,9 @@ on run argv
     with timeout of 60 seconds
         tell application "Finder"
             launch
-            -- Saved Finder bounds target a 1440 x 900 point display, not the CI desktop.
+            -- Calibrated initial bounds for the reported Finder placement on macOS.
             -- Finder may adjust or restore these bounds on the recipient's Mac.
-            set centeredBounds to {400, 260, 1040, 640}
+            set centeredBounds to {415, 100, 1055, 480}
             tell disk volumeName
                 open
                 set w to container window
