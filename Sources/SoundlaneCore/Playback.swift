@@ -80,6 +80,10 @@ public enum PlayerLayout {
     public static let artworkSize: CGFloat = 112
     public static let playSize: CGFloat = 38
     public static let rowHeight: CGFloat = 32
+    public static let chromeInset: CGFloat = 8
+    public static let headerIconWidth: CGFloat = 30
+    public static let playerInset: CGFloat = chromeInset + 13
+    public static let panelInset: CGFloat = 16
     public static let playlistInset: CGFloat = 8
     public static let rowSpacing: CGFloat = 2
     public static let playlistTopSpacing: CGFloat = playlistInset

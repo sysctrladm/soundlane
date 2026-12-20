@@ -136,8 +136,8 @@ struct PlayerView: View {
     private var titlebar: some View {
         ZStack {
             HStack(spacing: 5) { BrandMark(color: colors.foreground).frame(width: 19, height: 13); Text("Soundlane").font(.system(size: 13, weight: .semibold)) }
-            HStack { Spacer(); Button { showThemes.toggle() } label: { Image(systemName: "ellipsis").font(.system(size: 13, weight: .semibold)).frame(width: 34, height: 30).contentShape(Rectangle()) }.buttonStyle(.plain).help(shortcuts.hint(.settings, "Themes and settings")).popover(isPresented: $showThemes, arrowEdge: .bottom) { ThemeSettings(player: player).environmentObject(shortcuts) } }
-        }.padding(.horizontal, 9).frame(height: PlayerLayout.titleHeight).background(panel)
+            HStack { Spacer(); Button { showThemes.toggle() } label: { Image(systemName: "ellipsis").font(.system(size: 13, weight: .semibold)).frame(width: PlayerLayout.headerIconWidth, height: 30).contentShape(Rectangle()) }.buttonStyle(.plain).help(shortcuts.hint(.settings, "Themes and settings")).popover(isPresented: $showThemes, arrowEdge: .bottom) { ThemeSettings(player: player).environmentObject(shortcuts) } }
+        }.padding(.horizontal, PlayerLayout.chromeInset).frame(height: PlayerLayout.titleHeight).background(panel)
     }
     private var nowPlaying: some View {
         HStack(alignment: .center, spacing: 18) {
@@ -178,22 +178,22 @@ struct PlayerView: View {
                     transport(player.repeatMode == .one ? "repeat.1" : "repeat", "Repeat: \(player.repeatMode.rawValue)", shortcut: .repeatMode, active: player.repeatMode != .off) { player.repeatMode = player.repeatMode.next }
                 }
             }
-        }.padding(.horizontal, 21).frame(height: PlayerLayout.nowPlayingHeight).frame(maxWidth: .infinity)
+        }.padding(.horizontal, PlayerLayout.playerInset).frame(height: PlayerLayout.nowPlayingHeight).frame(maxWidth: .infinity)
     }
     private func transport(_ symbol: String, _ label: String, shortcut: PlayerShortcut, active: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) { Image(systemName: symbol).font(.system(size: 15, weight: .medium)).foregroundStyle(active ? accent : colors.foreground).frame(width: 32, height: 34).contentShape(Rectangle()) }.buttonStyle(.plain).help(shortcuts.hint(shortcut, label)).accessibilityLabel(label)
     }
     private var playlistHeader: some View {
         HStack(spacing: 6) {
-            Image(systemName: "list.bullet").font(.system(size: 12, weight: .semibold))
+            Image(systemName: "list.bullet").font(.system(size: 12, weight: .semibold)).frame(width: PlayerLayout.headerIconWidth, height: 30)
             Text(player.favoritesOnly ? "Favorites" : "Playlist").fontWeight(.semibold)
             Text("(\(player.visibleTracks.count))").foregroundStyle(secondary)
             if player.importing { ProgressView().controlSize(.small) }
             Spacer()
             Menu { Button("Add Files…") { player.choose() }; Button("Add Folder…") { player.choose(folder: true) } } label: { Label("Add", systemImage: "plus").font(.system(size: 11, weight: .medium)).padding(.horizontal, 4).frame(minHeight: 24).contentShape(Rectangle()) }.fixedSize().menuStyle(.borderlessButton).menuIndicator(.hidden).padding(.horizontal, 5).padding(.vertical, 3).background(colors.button, in: RoundedRectangle(cornerRadius: 5)).help("Add files (\(shortcuts.display(.addFiles))) or folders (\(shortcuts.display(.addFolder)))").disabled(player.importing)
             Menu { Toggle("Favorites Only", isOn: $player.favoritesOnly); Button("Sort by Title") { player.sortByTitle() }; Divider(); Button("Clear Playlist…", role: .destructive) { clearConfirm = true }.disabled(player.importing) } label: { Image(systemName: "ellipsis").frame(width: 24, height: 24).contentShape(Rectangle()) }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().padding(.horizontal, 5).padding(.vertical, 3).background(colors.button, in: RoundedRectangle(cornerRadius: 5)).help("Playlist options")
-            Button { var transaction = Transaction(); transaction.disablesAnimations = true; withTransaction(transaction) { layout.toggle() } } label: { Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.system(size: 11, weight: .semibold)).frame(width: 30, height: 30).contentShape(Rectangle()) }.buttonStyle(.plain).help(shortcuts.hint(.playlist, expanded ? "Collapse playlist" : "Expand playlist"))
-        }.font(.system(size: 12)).padding(.horizontal, 17).frame(height: PlayerLayout.playlistHeaderHeight).background(panel)
+            Button { var transaction = Transaction(); transaction.disablesAnimations = true; withTransaction(transaction) { layout.toggle() } } label: { Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.system(size: 12, weight: .semibold)).frame(width: PlayerLayout.headerIconWidth, height: 30).contentShape(Rectangle()) }.buttonStyle(.plain).help(shortcuts.hint(.playlist, expanded ? "Collapse playlist" : "Expand playlist"))
+        }.font(.system(size: 12)).padding(.horizontal, PlayerLayout.chromeInset).frame(height: PlayerLayout.playlistHeaderHeight).background(panel)
     }
     private var playlist: some View {
         Group {
@@ -215,8 +215,8 @@ struct PlayerView: View {
             Text(Queue.time(track.duration)).font(.system(size: 11).monospacedDigit()).foregroundStyle(active ? colors.foreground : secondary)
                 }.frame(maxWidth: .infinity, minHeight: PlayerLayout.rowHeight, alignment: .leading).contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityLabel("Play \(track.title)").help("Play \(track.title)")
-            Menu { Button("Play") { player.load(track) }; Button(player.favorites.contains(track.url) ? "Remove Favorite" : "Favorite") { player.toggleFavorite(track) }; Button("Move Up") { player.move(track, by: -1) }; Button("Move Down") { player.move(track, by: 1) }; Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([track.url]) }; Divider(); Button("Remove", role: .destructive) { player.remove(track) } } label: { Image(systemName: "ellipsis").font(.system(size: 12)).frame(width: 27, height: 28).contentShape(Rectangle()) }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help("Track options")
-        }.padding(.horizontal, 8).frame(height: PlayerLayout.rowHeight).background(active ? accent.opacity(colors.dark ? 0.23 : 0.13) : .clear, in: RoundedRectangle(cornerRadius: 6)).contextMenu { Button("Play") { player.load(track) }; Button("Remove") { player.remove(track) } }.overlay(alignment: .bottom) { if !active { Rectangle().fill(divider.opacity(0.5)).frame(height: 1).padding(.leading, 36).allowsHitTesting(false) } }
+            Menu { Button("Play") { player.load(track) }; Button(player.favorites.contains(track.url) ? "Remove Favorite" : "Favorite") { player.toggleFavorite(track) }; Button("Move Up") { player.move(track, by: -1) }; Button("Move Down") { player.move(track, by: 1) }; Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([track.url]) }; Divider(); Button("Remove", role: .destructive) { player.remove(track) } } label: { Image(systemName: "ellipsis").font(.system(size: 12)).frame(width: PlayerLayout.headerIconWidth, height: 28).contentShape(Rectangle()) }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help("Track options")
+        }.padding(.horizontal, PlayerLayout.playlistInset).frame(height: PlayerLayout.rowHeight).background(active ? accent.opacity(colors.dark ? 0.23 : 0.13) : .clear, in: RoundedRectangle(cornerRadius: 6)).contextMenu { Button("Play") { player.load(track) }; Button("Remove") { player.remove(track) } }.overlay(alignment: .bottom) { if !active { Rectangle().fill(divider.opacity(0.5)).frame(height: 1).padding(.leading, 36).allowsHitTesting(false) } }
     }
 }
 
@@ -306,11 +306,11 @@ struct ThemeSettings: View {
                 BrandMark(color: .white).frame(width: 23, height: 18).frame(width: 34, height: 34).background(Color.black, in: RoundedRectangle(cornerRadius: 10)).overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(divider) }
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Soundlane").font(.system(size: 14, weight: .semibold))
-                    Text("v\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.14") · RootPrompt").font(.system(size: 12)).foregroundStyle(secondary)
+                    Text("v\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.16") · RootPrompt").font(.system(size: 12)).foregroundStyle(secondary)
                 }
                 Spacer()
             }.padding(10).background(panel, in: RoundedRectangle(cornerRadius: 12))
-        }.padding(17).frame(width: 290).foregroundStyle(colors.foreground).background(colors.background).activationClicks()
+        }.padding(PlayerLayout.panelInset).frame(width: 290).foregroundStyle(colors.foreground).background(colors.background).activationClicks()
     }
     private func closeOption(_ behavior: CloseBehavior) -> some View {
         let selected = player.closeBehavior == behavior

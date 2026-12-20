@@ -141,7 +141,7 @@ struct ShortcutSettings: View {
                 if recording != nil { Button("Cancel Recording") { recording = nil; error = nil } }
                 Button("Done") { recording = nil; onDone() }.buttonStyle(.borderedProminent).tint(accent)
             }
-        }.padding(18).frame(width: 380, alignment: .leading)
+        }.padding(PlayerLayout.panelInset).frame(width: 380, alignment: .leading)
             .foregroundStyle(colors.foreground)
             .tint(accent)
             .background(colors.background)
