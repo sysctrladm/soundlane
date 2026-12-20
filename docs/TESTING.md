@@ -1,4 +1,4 @@
-# macOS verification checklist — v1.0.9
+# macOS verification checklist — v1.0.10
 
 Run the GitHub workflow before installing. Verify unit tests, universal architectures, ad-hoc signature, mounted DMG contents, and DMG integrity checks all pass. The workflow checks the existence of the saved Finder layout, not its visual rendering.
 
@@ -24,3 +24,6 @@ On a Mac running macOS 14 or newer:
 Portable tests cover layout arithmetic, queue logic, folder enumeration, time formatting and theme/appearance values; they cannot validate AppKit events, Finder rendering or real audio playback.
 
 Packaging regression checks: `bash scripts/test-dmg-mount.sh` simulates normal detach, busy-but-already-detached, already detached, force fallback, persistent attachment and failed inventory lookup. Real DMG verification remains required on macOS.
+
+- Verify empty playlist has no duplicate Add Music button and header Add and drag-and-drop still work.
+- Mount DMG and check initial window position on target display.

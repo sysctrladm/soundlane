@@ -4,6 +4,11 @@ on run argv
     with timeout of 60 seconds
         tell application "Finder"
             launch
+            -- Center on the build machine desktop; Finder may reposition on other displays.
+            set desktopBounds to bounds of window of desktop
+            set leftEdge to (item 1 of desktopBounds) + (((item 3 of desktopBounds) - (item 1 of desktopBounds) - 640) div 2)
+            set topEdge to (item 2 of desktopBounds) + (((item 4 of desktopBounds) - (item 2 of desktopBounds) - 380) div 2)
+            set centeredBounds to {leftEdge, topEdge, leftEdge + 640, topEdge + 380}
             tell disk volumeName
                 open
                 set w to container window
@@ -11,7 +16,7 @@ on run argv
                 set toolbar visible of w to false
                 set statusbar visible of w to false
                 -- Mailane reference: 640 x 380 pt Finder window, including title bar.
-                set bounds of w to {180, 180, 820, 560}
+                set bounds of w to centeredBounds
                 set v to icon view options of w
                 set arrangement of v to not arranged
                 set icon size of v to 96
@@ -23,7 +28,7 @@ on run argv
                 open
                 delay 2
                 -- Reapply the bounds after Finder has loaded the saved layout.
-                set bounds of container window to {180, 180, 820, 560}
+                set bounds of container window to centeredBounds
                 update without registering applications
                 delay 2
                 close container window

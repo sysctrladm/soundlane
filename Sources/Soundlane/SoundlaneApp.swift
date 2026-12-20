@@ -198,7 +198,7 @@ struct PlayerView: View {
     private var playlist: some View {
         Group {
             if player.visibleTracks.isEmpty {
-                VStack(spacing: 6) { Image(systemName: "music.note.list").font(.system(size: 21)).foregroundStyle(secondary); Text(player.favoritesOnly ? "No favorites yet" : "Your playlist is empty").font(.system(size: 12, weight: .semibold)); Text("Drop audio files or folders here").font(.system(size: 11)).foregroundStyle(secondary); Button("Add Music…") { player.choose() }.buttonStyle(.bordered).controlSize(.small).disabled(player.importing).help(shortcuts.hint(.addFiles, "Add files")) }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                VStack(spacing: 6) { Image(systemName: "music.note.list").font(.system(size: 21)).foregroundStyle(secondary); Text(player.favoritesOnly ? "No favorites yet" : "Your playlist is empty").font(.system(size: 12, weight: .semibold)); Text("Drop audio files or folders here").font(.system(size: 11)).foregroundStyle(secondary) }.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView { LazyVStack(spacing: PlayerLayout.rowSpacing) { ForEach(Array(player.visibleTracks.enumerated()), id: \.element.id) { index, track in row(index, track) } }.padding(.horizontal, PlayerLayout.playlistInset).padding(.top, PlayerLayout.playlistTopSpacing).padding(.bottom, PlayerLayout.playlistBottomSpacing) }.contentMargins(0, for: .scrollContent)
             }
@@ -306,7 +306,7 @@ struct ThemeSettings: View {
                 BrandMark(color: .white).frame(width: 23, height: 18).frame(width: 34, height: 34).background(Color.black, in: RoundedRectangle(cornerRadius: 10)).overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(divider) }
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Soundlane").font(.system(size: 14, weight: .semibold))
-                    Text("v\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.9") · RootPrompt").font(.system(size: 12)).foregroundStyle(secondary)
+                    Text("v\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.10") · RootPrompt").font(.system(size: 12)).foregroundStyle(secondary)
                 }
                 Spacer()
             }.padding(10).background(panel, in: RoundedRectangle(cornerRadius: 12))
