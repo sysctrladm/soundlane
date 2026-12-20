@@ -31,7 +31,10 @@ codesign --verify --strict --verbose=2 "$app"
 mkdir -p "$work/dmg/.background"
 ditto "$app" "$work/dmg/Soundlane.app"
 ln -s /Applications "$work/dmg/Applications"
-cp Resources/DMGBackground.png "$work/dmg/.background/background.png"
+# Multi-resolution TIFF lets Finder choose the native 1x or Retina 2x image.
+sips -s format tiff Resources/DMGBackground.png --out "$work/background-1x.tiff" >/dev/null
+sips -s format tiff Resources/DMGBackground@2x.png --out "$work/background-2x.tiff" >/dev/null
+/usr/bin/tiffutil -cathidpicheck "$work/background-1x.tiff" "$work/background-2x.tiff" -out "$work/dmg/.background/background.tiff"
 # Finder needs a mounted, writable volume to persist .DS_Store and its alias.
 rw="$work/Soundlane-rw.dmg"
 mount="/Volumes/Soundlane"
@@ -75,7 +78,8 @@ hdiutil verify "$out/Soundlane-Universal.dmg"
 mounted_image="$out/Soundlane-Universal.dmg"
 hdiutil attach "$mounted_image" -readonly -noautoopen -mountpoint "$mount"
 test -s "$mount/.DS_Store"
-test -s "$mount/.background/background.png"
+test -s "$mount/.background/background.tiff"
+/usr/bin/tiffutil -info "$mount/.background/background.tiff"
 test "$(readlink "$mount/Applications")" = /Applications
 codesign --verify --strict --verbose=2 "$mount/Soundlane.app"
 lipo "$mount/Soundlane.app/Contents/MacOS/Soundlane" -verify_arch arm64 x86_64

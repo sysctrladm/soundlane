@@ -4,11 +4,9 @@ on run argv
     with timeout of 60 seconds
         tell application "Finder"
             launch
-            -- Center on the build machine desktop; Finder may reposition on other displays.
-            set desktopBounds to bounds of window of desktop
-            set leftEdge to (item 1 of desktopBounds) + (((item 3 of desktopBounds) - (item 1 of desktopBounds) - 640) div 2)
-            set topEdge to (item 2 of desktopBounds) + (((item 4 of desktopBounds) - (item 2 of desktopBounds) - 380) div 2)
-            set centeredBounds to {leftEdge, topEdge, leftEdge + 640, topEdge + 380}
+            -- Saved Finder bounds target a 1440 x 900 point display, not the CI desktop.
+            -- Finder may adjust or restore these bounds on the recipient's Mac.
+            set centeredBounds to {400, 260, 1040, 640}
             tell disk volumeName
                 open
                 set w to container window
@@ -21,7 +19,7 @@ on run argv
                 set arrangement of v to not arranged
                 set icon size of v to 96
                 set text size of v to 13
-                set background picture of v to file ".background:background.png"
+                set background picture of v to file ".background:background.tiff"
                 set position of item "Soundlane.app" of w to {160, 172}
                 set position of item "Applications" of w to {480, 172}
                 close w

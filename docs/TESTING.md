@@ -1,4 +1,4 @@
-# macOS verification checklist — v1.0.10
+# macOS verification checklist — v1.0.12
 
 Run the GitHub workflow before installing. Verify unit tests, universal architectures, ad-hoc signature, mounted DMG contents, and DMG integrity checks all pass. The workflow checks the existence of the saved Finder layout, not its visual rendering.
 
@@ -27,3 +27,5 @@ Packaging regression checks: `bash scripts/test-dmg-mount.sh` simulates normal d
 
 - Verify empty playlist has no duplicate Add Music button and header Add and drag-and-drop still work.
 - Mount DMG and check initial window position on target display.
+
+- Verify Retina background text is sharp and both TIFF representations retain the same 640 × 350 point content size. Initial window bounds target a 1440 × 900 logical display; Finder may adjust or restore its position on other displays.

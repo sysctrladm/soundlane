@@ -24,6 +24,7 @@ jobs:
         run: |
           version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "${version##*.}" =~ [02468]$ ]] || { echo "Release patch version must be even" >&2; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Unit tests
         run: swift test
