@@ -1,4 +1,4 @@
-# macOS verification checklist — v1.0.16
+# macOS verification checklist — v1.0.18
 
 Run the GitHub workflow before installing. Verify unit tests, universal architectures, ad-hoc signature, mounted DMG contents, and DMG integrity checks all pass. The workflow checks the existence of the saved Finder layout, not its visual rendering.
 
@@ -31,3 +31,11 @@ Packaging regression checks: `bash scripts/test-dmg-mount.sh` simulates normal d
 - Verify Retina background text is sharp and both TIFF representations retain the same 640 × 350 point content size. Initial window bounds target a 1440 × 900 logical display; Finder may adjust or restore its position on other displays.
 
 14. Compare the playlist list and collapse glyph centers against opposite window edges, in both expanded and collapsed states. Check titlebar menu, track menus, artwork, transport, favorite, theme popover and shortcut editor for balanced spacing and unclipped controls in all appearances.
+
+## Settings and updates
+
+- Verify all six accent selectors and three appearance previews apply immediately in both settings entry points.
+- Verify close behavior, volume and keyboard shortcuts still work.
+- Verify startup checks are silent when offline or current, and respect the automatic-check toggle and daily interval.
+- Verify manual checks show current, offline and available-update results; skip suppresses automatic prompts only.
+- Verify Download Update opens official GitHub Releases without installing anything.

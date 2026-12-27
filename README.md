@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/sysctrladm/soundlane/releases/latest"><img alt="Version 1.0.16" src="https://img.shields.io/badge/version-1.0.16-24292f?style=flat-square"></a>
+  <a href="https://github.com/sysctrladm/soundlane/releases/latest"><img alt="Version 1.0.18" src="https://img.shields.io/badge/version-1.0.18-24292f?style=flat-square"></a>
   <img alt="macOS 14+" src="https://img.shields.io/badge/macOS-14%2B-24292f?style=flat-square">
   <img alt="Apple Silicon and Intel" src="https://img.shields.io/badge/architecture-Universal-24292f?style=flat-square">
   <img alt="No telemetry" src="https://img.shields.io/badge/telemetry-none-2e7d65?style=flat-square">
@@ -50,7 +50,7 @@ Soundlane brings local music into a clean, compact macOS interface. Built with S
 2. Open the DMG and drag **Soundlane** into **Applications**.
 3. Launch Soundlane and add your local music.
 
-No additional software or development tools are required.
+No additional software or development tools are required. Soundlane checks GitHub for updates at startup (at most daily); disable automatic checks or check manually in Settings. Downloads and installation remain manual.
 
 > **First launch:** Public builds are ad-hoc signed, not Apple-notarized. If macOS blocks the app and you trust the official download, use the app-specific **Open Anyway** option in System Settings → Privacy & Security, when offered. Never disable Gatekeeper or bypass a malware warning.
 

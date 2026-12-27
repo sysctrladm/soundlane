@@ -1,0 +1,65 @@
+import AppKit
+import SwiftUI
+import SoundlaneCore
+
+@MainActor final class UpdateChecker: ObservableObject {
+    static let shared = UpdateChecker()
+    static let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.18"
+    @Published private(set) var checking = false
+    private let defaults = UserDefaults.standard
+    private struct Release: Decodable {
+        struct Asset: Decodable { let name: String }
+        let tag_name: String
+        let draft: Bool
+        let prerelease: Bool
+        let body: String?
+        let assets: [Asset]
+    }
+    func check(manual: Bool = false) {
+        guard !checking else { return }
+        if !manual {
+            guard defaults.object(forKey: "automaticUpdateChecks") as? Bool ?? true else { return }
+            if let last = defaults.object(forKey: "lastUpdateCheck") as? Date,
+               Date().timeIntervalSince(last) < 86400 { return }
+        }
+        checking = true
+        defaults.set(Date(), forKey: "lastUpdateCheck")
+        Task {
+            defer { checking = false }
+            do {
+                var request = URLRequest(url: URL(string: "https://api.github.com/repos/sysctrladm/soundlane/releases/latest")!)
+                request.timeoutInterval = 15
+                request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+                request.setValue("Soundlane/\(Self.current)", forHTTPHeaderField: "User-Agent")
+                let (data, response) = try await URLSession.shared.data(for: request)
+                guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+                let release = try JSONDecoder().decode(Release.self, from: data)
+                guard let latest = ReleaseVersion(release.tag_name), let current = ReleaseVersion(Self.current),
+                      !release.draft, !release.prerelease, latest.isStable,
+                      release.assets.contains(where: { $0.name.lowercased().hasSuffix(".dmg") && $0.name.lowercased().contains("universal") }) else {
+                    if manual { notice("No compatible update found", "No stable universal DMG is currently available.") }; return
+                }
+                guard latest > current else { if manual { notice("You're up to date", "Soundlane \(Self.current) is current.") }; return }
+                if !manual && defaults.string(forKey: "skippedUpdate") == release.tag_name { return }
+                if !manual && !(defaults.object(forKey: "automaticUpdateChecks") as? Bool ?? true) { return }
+                let alert = NSAlert()
+                alert.messageText = "A new version is available"
+                alert.informativeText = "Soundlane \(release.tag_name) is available. You are running \(Self.current).\n\n" + String((release.body ?? "See GitHub for release notes.").prefix(700))
+                alert.addButton(withTitle: "Download Update")
+                alert.addButton(withTitle: "Remind Me Later")
+                alert.addButton(withTitle: "Skip This Version")
+                switch alert.runModal() {
+                case .alertFirstButtonReturn: NSWorkspace.shared.open(URL(string: "https://github.com/sysctrladm/soundlane/releases/latest")!)
+                case .alertThirdButtonReturn: defaults.set(release.tag_name, forKey: "skippedUpdate")
+                default: break
+                }
+            } catch {
+                if manual { notice("Unable to check for updates", "Please check your internet connection and try again.") }
+            }
+        }
+    }
+    private func notice(_ title: String, _ message: String) {
+        let alert = NSAlert(); alert.messageText = title; alert.informativeText = message
+        alert.addButton(withTitle: "OK"); alert.runModal()
+    }
+}

@@ -136,7 +136,7 @@ struct PlayerView: View {
     private var titlebar: some View {
         ZStack {
             HStack(spacing: 5) { BrandMark(color: colors.foreground).frame(width: 19, height: 13); Text("Soundlane").font(.system(size: 13, weight: .semibold)) }
-            HStack { Spacer(); Button { showThemes.toggle() } label: { Image(systemName: "ellipsis").font(.system(size: 13, weight: .semibold)).frame(width: PlayerLayout.headerIconWidth, height: 30).contentShape(Rectangle()) }.buttonStyle(.plain).help(shortcuts.hint(.settings, "Themes and settings")).popover(isPresented: $showThemes, arrowEdge: .bottom) { ThemeSettings(player: player).environmentObject(shortcuts) } }
+            HStack { Spacer(); Button { showThemes.toggle() } label: { Image(systemName: "ellipsis").font(.system(size: 13, weight: .semibold)).frame(width: PlayerLayout.headerIconWidth, height: 30).contentShape(Rectangle()) }.buttonStyle(.plain).help(shortcuts.hint(.settings, "Settings")).popover(isPresented: $showThemes, arrowEdge: .bottom) { ThemeSettings(player: player).environmentObject(shortcuts) } }
         }.padding(.horizontal, PlayerLayout.chromeInset).frame(height: PlayerLayout.titleHeight).background(panel)
     }
     private var nowPlaying: some View {
@@ -255,6 +255,8 @@ struct SeekBar: View {
 }
 
 struct ThemeSettings: View {
+    @ObservedObject private var updater = UpdateChecker.shared
+    @AppStorage("automaticUpdateChecks") private var automaticUpdates = true
     @EnvironmentObject private var shortcuts: ShortcutStore
     @ObservedObject var player: Player
     @Environment(\.colorScheme) private var scheme
@@ -264,69 +266,73 @@ struct ThemeSettings: View {
     private var secondary: Color { colors.secondary }
     var body: some View {
         VStack(alignment: .leading, spacing: 13) {
-            Label("Themes", systemImage: "paintpalette").font(.system(size: 17, weight: .semibold))
-            Text("Personalize Soundlane with beautiful colors.").font(.system(size: 11)).foregroundStyle(secondary)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 12) {
+            Label("Settings", systemImage: "gearshape").font(.system(size: 17, weight: .semibold))
+            Label("Appearance", systemImage: "paintpalette").font(.system(size: 13, weight: .semibold))
+            Text("Accent color").font(.system(size: 11)).foregroundStyle(secondary)
+            HStack(spacing: 3) {
                 ForEach(Theme.allCases) { theme in
                     Button { player.theme = theme } label: {
-                        VStack(spacing: 6) {
-                            RoundedRectangle(cornerRadius: 11).fill(theme.color).frame(width: 43, height: 43)
-                                .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(theme.color, lineWidth: player.theme == theme ? 2 : 0).padding(-4) }
-                            Text(theme.name).font(.system(size: 11, weight: .medium))
-                        }.frame(maxWidth: .infinity).padding(5).contentShape(Rectangle())
-                    }.buttonStyle(.plain).accessibilityLabel(theme.name + (player.theme == theme ? ", selected" : ""))
+                        VStack(spacing: 5) {
+                            Circle().fill(theme.color).frame(width: 28, height: 28)
+                                .overlay { if player.theme == theme { Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)).foregroundStyle([Theme.amber, .graphite, .emerald].contains(theme) ? Color.black : Color.white) } }
+                            Text(theme.name).font(.system(size: 9)).lineLimit(1)
+                        }.frame(maxWidth: .infinity).contentShape(Rectangle())
+                    }.buttonStyle(.plain).help(theme.name).accessibilityLabel(theme.name).accessibilityAddTraits(player.theme == theme ? .isSelected : [])
                 }
             }
-            Rectangle().fill(divider).frame(height: 1)
-            Text("Appearance").font(.system(size: 12, weight: .semibold))
-            HStack(spacing: 3) {
+            Text("Color scheme").font(.system(size: 11)).foregroundStyle(secondary)
+            HStack(spacing: 8) {
                 ForEach(Appearance.allCases) { appearance in
                     Button { player.appearance = appearance } label: {
-                        Label(appearance.name, systemImage: appearance.symbol)
-                            .font(.system(size: 11, weight: .medium))
-                            .frame(maxWidth: .infinity).padding(.vertical, 7)
-                            .background(player.appearance == appearance ? player.theme.color.opacity(0.17) : .clear, in: RoundedRectangle(cornerRadius: 6))
-                            .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(player.appearance == appearance ? player.theme.color : .clear, lineWidth: 1).allowsHitTesting(false) }.contentShape(Rectangle())
-                    }.buttonStyle(.plain).accessibilityLabel(appearance.name + (player.appearance == appearance ? ", selected" : ""))
-                }
-            }.padding(3).background(panel, in: RoundedRectangle(cornerRadius: 8))
-            Rectangle().fill(divider).frame(height: 1)
-            VStack(alignment: .leading, spacing: 7) {
-                Label("On Window Close", systemImage: "macwindow").font(.system(size: 12, weight: .semibold))
-                ForEach(CloseBehavior.allCases) { behavior in
-                    closeOption(behavior)
+                        VStack(spacing: 5) {
+                            appearancePreview(appearance)
+                            Text(appearance.name).font(.system(size: 11, weight: .medium))
+                        }.frame(maxWidth: .infinity).padding(4).contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityLabel(appearance.name).accessibilityAddTraits(player.appearance == appearance ? .isSelected : [])
                 }
             }
             Rectangle().fill(divider).frame(height: 1)
+            Label("General", systemImage: "macwindow").font(.system(size: 13, weight: .semibold))
+            Picker("On window close", selection: $player.closeBehavior) {
+                ForEach(CloseBehavior.allCases) { behavior in Text(behavior.title).tag(behavior) }
+            }.pickerStyle(.menu)
+            Text(player.closeBehavior.detail).font(.system(size: 10)).foregroundStyle(secondary)
             HStack { Image(systemName: "speaker.wave.2"); Slider(value: $player.volume, in: 0...1).tint(player.theme.color).accessibilityLabel("Volume").help("Volume: \(shortcuts.display(.volumeUp)) / \(shortcuts.display(.volumeDown))") }
             Button { shortcuts.onOpenEditor?() } label: {
                 HStack { Label("Keyboard Shortcuts", systemImage: "keyboard"); Spacer(); Image(systemName: "chevron.right").font(.system(size: 10)) }.font(.system(size: 12, weight: .medium)).padding(8).contentShape(Rectangle())
             }.buttonStyle(.plain).background(panel, in: RoundedRectangle(cornerRadius: 7)).help("Customize keyboard shortcuts")
+            Rectangle().fill(divider).frame(height: 1)
+            Label("Software Update", systemImage: "arrow.triangle.2.circlepath").font(.system(size: 13, weight: .semibold))
+            Toggle("Check for updates automatically", isOn: $automaticUpdates).toggleStyle(.checkbox)
+            HStack {
+                Text("Version \(UpdateChecker.current)").font(.system(size: 11)).foregroundStyle(secondary)
+                Spacer()
+                Button(updater.checking ? "Checking…" : "Check for Updates…") { updater.check(manual: true) }.disabled(updater.checking)
+            }
             HStack(spacing: 12) {
                 BrandMark(color: .white).frame(width: 23, height: 18).frame(width: 34, height: 34).background(Color.black, in: RoundedRectangle(cornerRadius: 10)).overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(divider) }
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Soundlane").font(.system(size: 14, weight: .semibold))
-                    Text("v\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.16") · RootPrompt").font(.system(size: 12)).foregroundStyle(secondary)
+                    Text("v\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.18") · RootPrompt").font(.system(size: 12)).foregroundStyle(secondary)
                 }
                 Spacer()
             }.padding(10).background(panel, in: RoundedRectangle(cornerRadius: 12))
-        }.padding(PlayerLayout.panelInset).frame(width: 290).foregroundStyle(colors.foreground).background(colors.background).activationClicks()
+        }.padding(PlayerLayout.panelInset).frame(width: 340).foregroundStyle(colors.foreground).background(colors.background).activationClicks()
     }
-    private func closeOption(_ behavior: CloseBehavior) -> some View {
-        let selected = player.closeBehavior == behavior
-        return Button { player.closeBehavior = behavior } label: {
-            HStack(alignment: .top, spacing: 8) {
-                Image(systemName: selected ? "largecircle.fill.circle" : "circle")
-                    .font(.system(size: 14)).foregroundStyle(selected ? player.theme.color : secondary)
-                    .frame(width: 17, height: 18)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(behavior.title).font(.system(size: 12, weight: .medium))
-                    Text(behavior.detail).font(.system(size: 10)).foregroundStyle(secondary).fixedSize(horizontal: false, vertical: true)
+    private func appearancePreview(_ appearance: Appearance) -> some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 6).fill(appearance == .dark ? Color.black : Color.white)
+            if appearance == .system {
+                HStack(spacing: 0) { Color.white; Color.black }.clipShape(RoundedRectangle(cornerRadius: 6))
+            }
+            HStack(spacing: 5) {
+                RoundedRectangle(cornerRadius: 3).fill(Color.gray.opacity(0.35)).frame(width: 20, height: 23)
+                VStack(alignment: .leading, spacing: 4) {
+                    Capsule().fill(Color.gray).frame(height: 3)
+                    Capsule().fill(Color.gray.opacity(0.6)).frame(height: 3)
+                    Image(systemName: "play.circle.fill").foregroundStyle(player.theme.color).font(.system(size: 14))
                 }
-                Spacer(minLength: 0)
-            }.padding(6).frame(maxWidth: .infinity, alignment: .leading)
-                .background(selected ? player.theme.color.opacity(0.10) : Color.clear, in: RoundedRectangle(cornerRadius: 6))
-                .contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+            }.padding(7)
+        }.frame(height: 48).overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(player.appearance == appearance ? player.theme.color : Color.gray.opacity(0.35), lineWidth: player.appearance == appearance ? 2 : 1) }
     }
 }

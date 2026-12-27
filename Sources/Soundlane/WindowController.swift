@@ -64,6 +64,7 @@ private final class PlayerPanel: NSWindow {
         installMenus()
         openPlayer()
         NSApp.activate(ignoringOtherApps: true)
+        UpdateChecker.shared.check()
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
     func applicationWillTerminate(_ notification: Notification) { player.shutdown() }
