@@ -1,4 +1,4 @@
-# macOS verification checklist — v1.0.24
+# macOS verification checklist — v1.0.26
 
 Run the GitHub workflow before installing. Verify unit tests, universal architectures, ad-hoc signature, mounted DMG contents, and DMG integrity checks all pass. The workflow checks the existence of the saved Finder layout, not its visual rendering.
 
@@ -41,3 +41,10 @@ Packaging regression checks: `bash scripts/test-dmg-mount.sh` simulates normal d
 - Verify View Release Notes opens the exact release page and Download Update opens the matching universal DMG URL without installing anything.
 - Verify the dialog contains no raw release notes or URLs, shows the installed and available versions, and follows Light, Dark and System appearance.
 - Verify Remind Me Later (including Escape) dismisses the dialog and delays automatic checks for 24 hours.
+
+## Settings presentation
+
+- Open Settings using the ellipsis, Soundlane menu and configured Settings shortcut; verify the same anchored popover, with no detached Settings window.
+- Verify ellipsis toggle, outside click and Escape dismiss the popover.
+- Check for Updates from the native menu with the player hidden or minimized; verify the player returns and the popover shows the shared update status.
+- Verify keyboard shortcuts editor and all existing Settings controls remain usable.

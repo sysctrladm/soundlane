@@ -137,11 +137,14 @@ struct PlayerView: View {
             HStack(spacing: 5) { BrandMark(color: colors.foreground).frame(width: 19, height: 13); Text("Soundlane").font(.system(size: 13, weight: .semibold)) }
             HStack {
                 Spacer()
-                Button { shortcuts.onOpenSettings?() } label: {
+                Button { layout.settingsPresented.toggle() } label: {
                     Image(systemName: "ellipsis").font(.system(size: 13, weight: .semibold))
                         .frame(width: PlayerLayout.headerIconWidth, height: 30)
                         .contentShape(Rectangle())
                 }.buttonStyle(.plain).help(shortcuts.hint(.settings, "Settings"))
+                    .popover(isPresented: $layout.settingsPresented, arrowEdge: .bottom) {
+                        ThemeSettings(player: player).environmentObject(shortcuts)
+                    }
             }
         }.padding(.horizontal, PlayerLayout.chromeInset).frame(height: PlayerLayout.titleHeight).background(panel)
     }

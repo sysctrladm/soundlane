@@ -3,6 +3,7 @@ import SwiftUI
 import SoundlaneCore
 
 @MainActor final class WindowLayoutState: ObservableObject {
+    @Published var settingsPresented = false
     @Published private(set) var expanded: Bool
     var onToggle: (() -> Void)?
     var onTracksChanged: (() -> Void)?
@@ -39,7 +40,6 @@ private final class PlayerPanel: NSWindow {
     private var shortcutWindow: NSWindow?
     private let layout = WindowLayoutState()
     private var window: PlayerPanel?
-    private var settings: NSWindow?
     private var adjusting = false
     private var closePromptActive = false
     private let defaults = UserDefaults.standard
@@ -56,7 +56,6 @@ private final class PlayerPanel: NSWindow {
     func applicationDidFinishLaunching(_ notification: Notification) {
         player.appearance.applyToApplication()
         shortcuts.onChange = { [weak self] in self?.refreshShortcutMenus() }
-        shortcuts.onOpenSettings = { [weak self] in self?.showSettings() }
         shortcuts.onOpenEditor = { [weak self] in self?.showShortcuts() }
         player.onCloseBehaviorChange = { [weak self] in
             guard let self, let window = self.window else { return }
@@ -226,6 +225,7 @@ private final class PlayerPanel: NSWindow {
         return false
     }
     private func hidePlayer(_ sender: NSWindow) {
+        layout.settingsPresented = false
         player.save()
         sender.orderOut(nil)
     }
@@ -235,18 +235,8 @@ private final class PlayerPanel: NSWindow {
         UpdateChecker.shared.check(manual: true)
     }
     @objc private func showSettings() {
-        if settings == nil {
-            let host = NSHostingView(rootView: ThemeSettings(player: player).environmentObject(shortcuts))
-            let size = host.fittingSize
-            let panel = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .closable], backing: .buffered, defer: false)
-            panel.title = "Soundlane Settings"
-            panel.isReleasedWhenClosed = false
-            panel.isRestorable = false
-            panel.contentView = host
-            panel.center()
-            settings = panel
-        }
-        settings?.makeKeyAndOrderFront(nil)
+        openPlayer()
+        layout.settingsPresented = true
     }
     @objc private func showShortcuts() {
         if shortcutWindow == nil {

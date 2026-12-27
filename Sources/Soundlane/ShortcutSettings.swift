@@ -8,7 +8,6 @@ import SoundlaneCore
     private let storageKey = "customShortcutsV1"
     var onChange: (() -> Void)?
     var onOpenEditor: (() -> Void)?
-    var onOpenSettings: (() -> Void)?
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
