@@ -4,8 +4,12 @@ import SoundlaneCore
 
 @MainActor final class UpdateChecker: ObservableObject {
     static let shared = UpdateChecker()
-    static let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.18"
+    static let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.20"
     @Published private(set) var checking = false
+    @Published private(set) var status = "Not checked yet"
+    @Published private(set) var lastSuccessfulCheck = UserDefaults.standard.object(forKey: "lastSuccessfulUpdateCheck") as? Date
+    @Published private(set) var upToDate = false
+    private var manualRequested = false
     private let defaults = UserDefaults.standard
     private struct Release: Decodable {
         struct Asset: Decodable { let name: String }
@@ -16,13 +20,16 @@ import SoundlaneCore
         let assets: [Asset]
     }
     func check(manual: Bool = false) {
-        guard !checking else { return }
+        if checking { if manual { manualRequested = true }; return }
+        manualRequested = manual
         if !manual {
             guard defaults.object(forKey: "automaticUpdateChecks") as? Bool ?? true else { return }
             if let last = defaults.object(forKey: "lastUpdateCheck") as? Date,
                Date().timeIntervalSince(last) < 86400 { return }
         }
         checking = true
+        upToDate = false
+        status = "Checking for updates…"
         defaults.set(Date(), forKey: "lastUpdateCheck")
         Task {
             defer { checking = false }
@@ -37,11 +44,14 @@ import SoundlaneCore
                 guard let latest = ReleaseVersion(release.tag_name), let current = ReleaseVersion(Self.current),
                       !release.draft, !release.prerelease, latest.isStable,
                       release.assets.contains(where: { $0.name.lowercased().hasSuffix(".dmg") && $0.name.lowercased().contains("universal") }) else {
-                    if manual { notice("No compatible update found", "No stable universal DMG is currently available.") }; return
+                    status = "No compatible stable release found"; return
                 }
-                guard latest > current else { if manual { notice("You're up to date", "Soundlane \(Self.current) is current.") }; return }
-                if !manual && defaults.string(forKey: "skippedUpdate") == release.tag_name { return }
-                if !manual && !(defaults.object(forKey: "automaticUpdateChecks") as? Bool ?? true) { return }
+                lastSuccessfulCheck = Date()
+                defaults.set(lastSuccessfulCheck, forKey: "lastSuccessfulUpdateCheck")
+                guard latest > current else { upToDate = true; status = "You're up to date"; return }
+                status = "Version \(release.tag_name) is available"
+                if !manualRequested && defaults.string(forKey: "skippedUpdate") == release.tag_name { return }
+                if !manualRequested && !(defaults.object(forKey: "automaticUpdateChecks") as? Bool ?? true) { return }
                 let alert = NSAlert()
                 alert.messageText = "A new version is available"
                 alert.informativeText = "Soundlane \(release.tag_name) is available. You are running \(Self.current).\n\n" + String((release.body ?? "See GitHub for release notes.").prefix(700))
@@ -54,12 +64,8 @@ import SoundlaneCore
                 default: break
                 }
             } catch {
-                if manual { notice("Unable to check for updates", "Please check your internet connection and try again.") }
+                status = "Unable to check for updates. Try again later."
             }
         }
-    }
-    private func notice(_ title: String, _ message: String) {
-        let alert = NSAlert(); alert.messageText = title; alert.informativeText = message
-        alert.addButton(withTitle: "OK"); alert.runModal()
     }
 }

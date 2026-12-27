@@ -229,6 +229,10 @@ private final class PlayerPanel: NSWindow {
         sender.orderOut(nil)
     }
 
+    @objc private func checkForUpdates() {
+        showSettings()
+        UpdateChecker.shared.check(manual: true)
+    }
     @objc private func showSettings() {
         if settings == nil {
             let host = NSHostingView(rootView: ThemeSettings(player: player).environmentObject(shortcuts))
@@ -331,6 +335,9 @@ private final class PlayerPanel: NSWindow {
         let app = menu("Soundlane")
         add(app, "About Soundlane", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), target: NSApp)
         app.addItem(.separator())
+        let updateItem = NSMenuItem(title: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "")
+        updateItem.target = self
+        app.addItem(updateItem)
         shortcut(app, "Settings…", #selector(showSettings), .settings)
         add(app, "Keyboard Shortcuts…", #selector(showShortcuts))
         app.addItem(.separator())

@@ -136,7 +136,21 @@ struct PlayerView: View {
     private var titlebar: some View {
         ZStack {
             HStack(spacing: 5) { BrandMark(color: colors.foreground).frame(width: 19, height: 13); Text("Soundlane").font(.system(size: 13, weight: .semibold)) }
-            HStack { Spacer(); Button { showThemes.toggle() } label: { Image(systemName: "ellipsis").font(.system(size: 13, weight: .semibold)).frame(width: PlayerLayout.headerIconWidth, height: 30).contentShape(Rectangle()) }.buttonStyle(.plain).help(shortcuts.hint(.settings, "Settings")).popover(isPresented: $showThemes, arrowEdge: .bottom) { ThemeSettings(player: player).environmentObject(shortcuts) } }
+            HStack {
+                Spacer()
+                Menu {
+                    Button("Settings…") { showThemes = true }
+                    Button("Check for Updates…") {
+                        showThemes = true
+                        UpdateChecker.shared.check(manual: true)
+                    }
+                } label: {
+                    Image(systemName: "ellipsis").font(.system(size: 13, weight: .semibold))
+                        .frame(width: PlayerLayout.headerIconWidth, height: 30)
+                }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                    .help(shortcuts.hint(.settings, "Settings"))
+                    .popover(isPresented: $showThemes, arrowEdge: .bottom) { ThemeSettings(player: player).environmentObject(shortcuts) }
+            }
         }.padding(.horizontal, PlayerLayout.chromeInset).frame(height: PlayerLayout.titleHeight).background(panel)
     }
     private var nowPlaying: some View {
@@ -303,17 +317,25 @@ struct ThemeSettings: View {
             }.buttonStyle(.plain).background(panel, in: RoundedRectangle(cornerRadius: 7)).help("Customize keyboard shortcuts")
             Rectangle().fill(divider).frame(height: 1)
             Label("Software Update", systemImage: "arrow.triangle.2.circlepath").font(.system(size: 13, weight: .semibold))
-            Toggle("Check for updates automatically", isOn: $automaticUpdates).toggleStyle(.checkbox)
-            HStack {
+            VStack(alignment: .leading, spacing: 8) {
                 Text("Version \(UpdateChecker.current)").font(.system(size: 11)).foregroundStyle(secondary)
-                Spacer()
-                Button(updater.checking ? "Checking…" : "Check for Updates…") { updater.check(manual: true) }.disabled(updater.checking)
-            }
+                HStack(alignment: .top, spacing: 7) {
+                    if updater.checking { ProgressView().controlSize(.small) }
+                    else { Image(systemName: updater.upToDate ? "checkmark.circle.fill" : "info.circle").foregroundStyle(updater.upToDate ? Color.green : secondary) }
+                    Text(updater.status).font(.system(size: 12, weight: .medium)).fixedSize(horizontal: false, vertical: true)
+                }
+                if let date = updater.lastSuccessfulCheck {
+                    Text("Last successful check: \(date.formatted(date: .abbreviated, time: .shortened))").font(.system(size: 10)).foregroundStyle(secondary)
+                }
+                Button(updater.checking ? "Checking…" : "Check for Updates…") { updater.check(manual: true) }
+                    .disabled(updater.checking)
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(10).background(panel, in: RoundedRectangle(cornerRadius: 8))
+            Toggle("Automatically check for updates", isOn: $automaticUpdates).toggleStyle(.checkbox)
             HStack(spacing: 12) {
                 BrandMark(color: .white).frame(width: 23, height: 18).frame(width: 34, height: 34).background(Color.black, in: RoundedRectangle(cornerRadius: 10)).overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(divider) }
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Soundlane").font(.system(size: 14, weight: .semibold))
-                    Text("v\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.18") · RootPrompt").font(.system(size: 12)).foregroundStyle(secondary)
+                    Text("v\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.20") · RootPrompt").font(.system(size: 12)).foregroundStyle(secondary)
                 }
                 Spacer()
             }.padding(10).background(panel, in: RoundedRectangle(cornerRadius: 12))
