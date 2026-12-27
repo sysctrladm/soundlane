@@ -1,4 +1,4 @@
-# macOS verification checklist — v1.0.22
+# macOS verification checklist — v1.0.24
 
 Run the GitHub workflow before installing. Verify unit tests, universal architectures, ad-hoc signature, mounted DMG contents, and DMG integrity checks all pass. The workflow checks the existence of the saved Finder layout, not its visual rendering.
 

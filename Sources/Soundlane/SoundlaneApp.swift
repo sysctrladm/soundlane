@@ -101,7 +101,6 @@ struct PlayerView: View {
     private var secondary: Color { colors.secondary }
     @ObservedObject var layout: WindowLayoutState
     private var expanded: Bool { layout.expanded }
-    @State private var showThemes = false
     @State private var clearConfirm = false
     @State private var dropTarget = false
     var accent: Color { player.theme.color }
@@ -138,18 +137,11 @@ struct PlayerView: View {
             HStack(spacing: 5) { BrandMark(color: colors.foreground).frame(width: 19, height: 13); Text("Soundlane").font(.system(size: 13, weight: .semibold)) }
             HStack {
                 Spacer()
-                Menu {
-                    Button("Settings…") { showThemes = true }
-                    Button("Check for Updates…") {
-                        showThemes = true
-                        UpdateChecker.shared.check(manual: true)
-                    }
-                } label: {
+                Button { shortcuts.onOpenSettings?() } label: {
                     Image(systemName: "ellipsis").font(.system(size: 13, weight: .semibold))
                         .frame(width: PlayerLayout.headerIconWidth, height: 30)
-                }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-                    .help(shortcuts.hint(.settings, "Settings"))
-                    .popover(isPresented: $showThemes, arrowEdge: .bottom) { ThemeSettings(player: player).environmentObject(shortcuts) }
+                        .contentShape(Rectangle())
+                }.buttonStyle(.plain).help(shortcuts.hint(.settings, "Settings"))
             }
         }.padding(.horizontal, PlayerLayout.chromeInset).frame(height: PlayerLayout.titleHeight).background(panel)
     }
@@ -317,25 +309,39 @@ struct ThemeSettings: View {
             }.buttonStyle(.plain).background(panel, in: RoundedRectangle(cornerRadius: 7)).help("Customize keyboard shortcuts")
             Rectangle().fill(divider).frame(height: 1)
             Label("Software Update", systemImage: "arrow.triangle.2.circlepath").font(.system(size: 13, weight: .semibold))
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Version \(UpdateChecker.current)").font(.system(size: 11)).foregroundStyle(secondary)
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Current Version").font(.system(size: 13, weight: .semibold))
+                Text("Soundlane \(UpdateChecker.current)").font(.system(size: 12)).foregroundStyle(secondary)
                 HStack(alignment: .top, spacing: 7) {
                     if updater.checking { ProgressView().controlSize(.small) }
-                    else { Image(systemName: updater.upToDate ? "checkmark.circle.fill" : "info.circle").foregroundStyle(updater.upToDate ? Color.green : secondary) }
-                    Text(updater.status).font(.system(size: 12, weight: .medium)).fixedSize(horizontal: false, vertical: true)
-                }
-                if let date = updater.lastSuccessfulCheck {
-                    Text("Last successful check: \(date.formatted(date: .abbreviated, time: .shortened))").font(.system(size: 10)).foregroundStyle(secondary)
+                    Text(updater.upToDate ? "You're using the latest version." : updater.status)
+                        .font(.system(size: 12)).foregroundStyle(secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Button(updater.checking ? "Checking…" : "Check for Updates…") { updater.check(manual: true) }
                     .disabled(updater.checking)
-            }.frame(maxWidth: .infinity, alignment: .leading).padding(10).background(panel, in: RoundedRectangle(cornerRadius: 8))
-            Toggle("Automatically check for updates", isOn: $automaticUpdates).toggleStyle(.checkbox)
+                Rectangle().fill(divider).frame(height: 1)
+                Toggle("Automatically check for updates", isOn: $automaticUpdates).toggleStyle(.checkbox)
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(12)
+                .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(divider, lineWidth: 1) }
+            Rectangle().fill(divider).frame(height: 1)
             HStack(spacing: 12) {
                 BrandMark(color: .white).frame(width: 23, height: 18).frame(width: 34, height: 34).background(Color.black, in: RoundedRectangle(cornerRadius: 10)).overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(divider) }
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Soundlane").font(.system(size: 14, weight: .semibold))
-                    Text("v\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.22") · RootPrompt").font(.system(size: 12)).foregroundStyle(secondary)
+                    HStack(spacing: 3) {
+                        Text("v\(UpdateChecker.current) ·").foregroundStyle(secondary)
+                        Button {
+                            NSWorkspace.shared.open(URL(string: "https://rootprompt.ir/")!)
+                        } label: {
+                            Text("rootprompt.ir").foregroundStyle(colors.foreground)
+                        }.buttonStyle(.plain)
+                            .help("Visit rootprompt.ir")
+                            .accessibilityAddTraits(.isLink)
+                            .onHover { inside in
+                                if inside { NSCursor.pointingHand.push() } else { NSCursor.pop() }
+                            }
+                    }.font(.system(size: 12))
                 }
                 Spacer()
             }.padding(10).background(panel, in: RoundedRectangle(cornerRadius: 12))

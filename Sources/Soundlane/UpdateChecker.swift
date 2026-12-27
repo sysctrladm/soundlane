@@ -4,7 +4,7 @@ import SoundlaneCore
 
 @MainActor final class UpdateChecker: ObservableObject {
     static let shared = UpdateChecker()
-    static let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.22"
+    static let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.24"
     @Published private(set) var checking = false
     @Published private(set) var status = "Not checked yet"
     @Published private(set) var lastSuccessfulCheck = UserDefaults.standard.object(forKey: "lastSuccessfulUpdateCheck") as? Date

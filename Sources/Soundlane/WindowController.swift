@@ -56,6 +56,7 @@ private final class PlayerPanel: NSWindow {
     func applicationDidFinishLaunching(_ notification: Notification) {
         player.appearance.applyToApplication()
         shortcuts.onChange = { [weak self] in self?.refreshShortcutMenus() }
+        shortcuts.onOpenSettings = { [weak self] in self?.showSettings() }
         shortcuts.onOpenEditor = { [weak self] in self?.showShortcuts() }
         player.onCloseBehaviorChange = { [weak self] in
             guard let self, let window = self.window else { return }
